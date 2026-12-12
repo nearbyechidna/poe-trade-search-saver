@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      3.0.0
+// @version      4.0.0
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -103,7 +103,10 @@
     if (hasStats) {
       const sd = await getData(p, 'stats');
       if (!sd) return null;
-      sd.forEach(g => (g.entries || []).forEach(e => { st[e.id] = e.text; }));
+      sd.forEach(g => (g.entries || []).forEach(e => {
+        const t = e.type ? String(e.type).toLowerCase() : '';
+        st[e.id] = t && t !== 'explicit' ? `(${t}) ${e.text}` : e.text;
+      }));
     }
     const chips = [];
     Object.values(q.filters || {}).forEach(g => {
@@ -180,9 +183,11 @@
           if (!titleEl) return;
           const toggle = row.querySelector('.toggle-btn');
           if (toggle && toggle.classList.contains('off')) return;
-          const clone = titleEl.cloneNode(true);
-          clone.querySelectorAll('.filter-tip').forEach(n => n.remove());
-          const label = clean(clone.textContent);
+          const textEl = titleEl.querySelector('span');
+          const tagEl = titleEl.querySelector('.mutate-type');
+          let label = clean(textEl ? textEl.textContent : titleEl.textContent);
+          const tag = tagEl ? clean(tagEl.textContent).toLowerCase() : '';
+          if (tag && tag !== 'explicit') label = `(${tag}) ${label}`;
           if (!label) return;
           const inputs = row.querySelectorAll('input.minmax');
           const min = inputs[0] ? inputs[0].value.trim() : '';
