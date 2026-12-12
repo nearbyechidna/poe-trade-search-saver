@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      4.0.0
+// @version      6.0.0
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -17,7 +17,7 @@
   'use strict';
   const KEY = 'poe_saved_searches_v1';
   const WIDTH_KEY = 'poe_saver_width';
-  const MAX_CHIPS = 6;
+  const MAX_CHIPS = 8;
   const load = () => { try { return JSON.parse(GM_getValue(KEY, '[]')); } catch { return []; } };
   const store = (list) => GM_setValue(KEY, JSON.stringify(list));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -76,23 +76,25 @@
     }
   }
 
-  // Returns an array of chips, or null when readable labels are unavailable (caller falls back to the page)
+  // A chip is {l: label, t: tag, min, max, o: option}. Returns an array, or null when labels are unavailable.
   async function chipsFromQuery(q, p) {
     if (!q) return null;
     const hasFilters = Object.values(q.filters || {}).some(g => g && !g.disabled && Object.keys(g.filters || {}).length);
     const hasStats = (q.stats || []).some(g => (g.filters || []).some(f => !f.disabled));
     if (!hasFilters && !hasStats) return [];  // nothing to look up, no request needed
-    const fmt = (label, v) => {
-      if (!v) return label;
-      const { min, max, option } = v;
-      if (option !== undefined && option !== null && min == null && max == null) {
-        const o = (option === true || option === 'true') ? 'Yes' : (option === false || option === 'false') ? 'No' : option;
-        return `${label}: ${o}`;
+    const has = (x) => x !== undefined && x !== null && x !== '';
+    const mk = (l, v, t) => {
+      const c = { l };
+      if (t) c.t = t;
+      if (v) {
+        if (has(v.min)) c.min = v.min;
+        if (has(v.max)) c.max = v.max;
+        if (has(v.option) && c.min === undefined && c.max === undefined) {
+          const o = v.option;
+          c.o = (o === true || o === 'true') ? 'Yes' : (o === false || o === 'false') ? 'No' : String(o);
+        }
       }
-      if (min != null && max != null) return min === max ? `${label} = ${min}` : `${label} ${min}–${max}`;
-      if (min != null) return `${label} ≥ ${min}`;
-      if (max != null) return `${label} ≤ ${max}`;
-      return label;
+      return c;
     };
     const fl = {}, st = {};
     if (hasFilters) {
@@ -103,21 +105,20 @@
     if (hasStats) {
       const sd = await getData(p, 'stats');
       if (!sd) return null;
-      sd.forEach(g => (g.entries || []).forEach(e => {
-        const t = e.type ? String(e.type).toLowerCase() : '';
-        st[e.id] = t && t !== 'explicit' ? `(${t}) ${e.text}` : e.text;
-      }));
+      sd.forEach(g => (g.entries || []).forEach(e => { st[e.id] = { text: e.text, type: e.type ? String(e.type).toLowerCase() : '' }; }));
     }
     const chips = [];
     Object.values(q.filters || {}).forEach(g => {
       if (!g || g.disabled) return;
-      Object.entries(g.filters || {}).forEach(([id, v]) => chips.push(fmt(fl[id] || id, v)));
+      Object.entries(g.filters || {}).forEach(([id, v]) => chips.push(mk(fl[id] || id, v)));
     });
     (q.stats || []).forEach(group => {
-      const prefix = group.type === 'not' ? 'NOT ' : group.type === 'count' ? 'Count: ' : '';
+      const grp = group.type === 'not' ? 'NOT' : group.type === 'count' ? 'Count' : '';
       (group.filters || []).forEach(f => {
         if (f.disabled) return;
-        chips.push(prefix + fmt(st[f.id] || f.id, f.value));
+        const e = st[f.id];
+        const type = e && e.type && e.type !== 'explicit' ? e.type : '';
+        chips.push(mk(e ? e.text : f.id, f.value, grp || type));
       });
     });
     return chips;
@@ -129,10 +130,13 @@
     return clean(el && el.textContent);
   }
 
-  function rangeText(label, min, max) {
-    if (min && max) return min === max ? `${label} = ${min}` : `${label} ${min}–${max}`;
-    if (min) return `${label} ≥ ${min}`;
-    return `${label} ≤ ${max}`;
+  function domChip(label, min, max, o, t) {
+    const c = { l: label };
+    if (t) c.t = t;
+    if (min) c.min = min;
+    if (max) c.max = max;
+    if (o) c.o = o;
+    return c;
   }
 
   function readFilterRow(row) {
@@ -161,10 +165,7 @@
     }
     const txtVal = text ? text.value.trim() : '';
 
-    if (selVal && (min || max)) return `${label}: ${selVal} ${rangeText('', min, max).trim()}`;
-    if (selVal) return /^(yes|no)$/i.test(selVal) ? `${label}: ${selVal}` : `${selVal}`;
-    if (txtVal) return `${label}: ${txtVal}`;
-    if (min || max) return rangeText(label, min, max);
+    if (selVal || txtVal || min || max) return domChip(label, min, max, selVal || txtVal);
     return null;
   }
 
@@ -185,14 +186,14 @@
           if (toggle && toggle.classList.contains('off')) return;
           const textEl = titleEl.querySelector('span');
           const tagEl = titleEl.querySelector('.mutate-type');
-          let label = clean(textEl ? textEl.textContent : titleEl.textContent);
-          const tag = tagEl ? clean(tagEl.textContent).toLowerCase() : '';
-          if (tag && tag !== 'explicit') label = `(${tag}) ${label}`;
+          const label = clean(textEl ? textEl.textContent : titleEl.textContent);
+          let tag = tagEl ? clean(tagEl.textContent).toLowerCase() : '';
+          if (tag === 'explicit') tag = '';
           if (!label) return;
           const inputs = row.querySelectorAll('input.minmax');
           const min = inputs[0] ? inputs[0].value.trim() : '';
           const max = inputs[1] ? inputs[1].value.trim() : '';
-          chips.push(min || max ? rangeText(label, min, max) : label);
+          chips.push(domChip(label, min, max, '', tag));
         } else {
           const c = readFilterRow(row);
           if (c) chips.push(c);
@@ -210,6 +211,47 @@
       if (s) return s;
     }
     return 'Search ' + p.id.slice(0, 8);
+  }
+
+  // ---------- Chip rendering ----------
+  const expanded = new Set();
+  // Old saves stored chips as text such as "Life >= 90"; turn them into the structured form.
+  function normChip(c) {
+    if (typeof c !== 'string') return c;
+    let t = '', l = c;
+    const tm = l.match(/^\((\w+)\)\s+(.*)$/);
+    if (tm) { t = tm[1]; l = tm[2]; }
+    let m;
+    if ((m = l.match(/^(.*?) \u2265 (-?[\d.]+)$/))) return { l: m[1], t, min: m[2] };
+    if ((m = l.match(/^(.*?) \u2264 (-?[\d.]+)$/))) return { l: m[1], t, max: m[2] };
+    if ((m = l.match(/^(.*?) (-?[\d.]+)\u2013(-?[\d.]+)$/))) return { l: m[1], t, min: m[2], max: m[3] };
+    if ((m = l.match(/^(.*?) = (-?[\d.]+)$/))) return { l: m[1], t, min: m[2], max: m[2] };
+    if ((m = l.match(/^(.*?): (.+)$/))) return { l: m[1], t, o: m[2] };
+    return { l, t };
+  }
+  function valEl(cls, tag, value) {
+    const v = document.createElement('span'); v.className = 'pss-v ' + cls;
+    if (tag) { const b = document.createElement('b'); b.textContent = tag; v.appendChild(b); }
+    v.appendChild(document.createTextNode(value));
+    return v;
+  }
+  function chipEl(c) {
+    const el = document.createElement('div'); el.className = 'pss-chip';
+    if (c.t) { const t = document.createElement('span'); t.className = 'pss-tag'; t.textContent = c.t; el.appendChild(t); }
+    const l = document.createElement('span'); l.className = 'pss-lbl'; l.textContent = c.l; el.appendChild(l);
+    const hasMin = c.min !== undefined, hasMax = c.max !== undefined;
+    if (hasMin || hasMax || c.o) {
+      const vals = document.createElement('span'); vals.className = 'pss-vals';
+      if (c.o) vals.appendChild(valEl('eq', '', c.o));
+      if (hasMin && hasMax && String(c.min) === String(c.max)) vals.appendChild(valEl('eq', '=', c.min));
+      else {
+        if (hasMin) vals.appendChild(valEl('min', 'MIN', c.min));
+        if (hasMax) vals.appendChild(valEl('max', 'MAX', c.max));
+      }
+      el.appendChild(vals);
+    }
+    el.title = [c.t, c.l, hasMin ? 'min ' + c.min : '', hasMax ? 'max ' + c.max : '', c.o || ''].filter(Boolean).join(' ');
+    return el;
   }
 
   // ---------- UI ----------
@@ -240,14 +282,20 @@
   .pss-item.dragover{box-shadow:0 -2px 0 #e0b860}
   .pss-handle{cursor:grab;color:#6f5d44;user-select:none;padding-top:2px}
   .pss-main{flex:1;min-width:0}
-  .pss-name{font-size:14px;font-weight:600;color:#f0dcae;word-break:break-word;cursor:pointer}
+  .pss-name{font-size:15px;font-weight:600;color:#f0dcae;word-break:break-word;cursor:pointer}
   .pss-name:hover{text-decoration:underline}
-  .pss-chips{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 4px}
-  .pss-chip{font-size:11px;color:#cdbf9f;background:#2e2518;border:1px solid #4a3b28;border-radius:10px;padding:0 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pss-chip.more{color:#e0b860;border-color:#6b5438}
-  .pss-meta{font-size:10.5px;color:#8a7658}
-  .pss-badge{display:inline-block;font-size:9.5px;font-weight:700;color:#14100c;background:#b99a5e;border-radius:3px;padding:0 4px;margin-right:4px}
-  .pss-badge.p2{background:#7aa0c8}
+  .pss-chips{display:flex;flex-direction:column;gap:3px;margin:6px 0 5px}
+  .pss-chip{display:flex;align-items:center;gap:6px;padding:3px 6px;background:#2a2116;border:1px solid #44352a;border-radius:4px;font-size:12.5px;color:#e2d6bc;line-height:1.3}
+  .pss-chip.more{color:#e0b860;border-color:#6b5438;cursor:pointer;justify-content:center;font-size:12px}
+  .pss-lbl{flex:1;min-width:0;word-break:break-word}
+  .pss-tag{flex:none;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#b9a77d;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:0 4px}
+  .pss-vals{flex:none;display:flex;gap:4px}
+  .pss-v{font-size:13px;font-weight:700;border-radius:3px;padding:0 6px;border:1px solid;white-space:nowrap}
+  .pss-v b{font-size:9px;font-weight:700;letter-spacing:.5px;margin-right:4px;opacity:.85}
+  .pss-v.min{color:#a9dcff;background:#16303f;border-color:#2f6a8c}
+  .pss-v.max{color:#ffc88a;background:#40290f;border-color:#8a5a22}
+  .pss-v.eq{color:#f4e6b8;background:#3a2f17;border-color:#8c7432}
+  .pss-meta{font-size:11px;color:#8a7658}
   .pss-actions{display:flex;flex-direction:column;gap:3px}
   .pss-edit{width:100%;box-sizing:border-box;background:#0d0a07;color:#fff;border:1px solid #c8a35a;border-radius:3px;padding:4px;font:inherit}
   .pss-foot{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #5a4630}
@@ -301,18 +349,16 @@
       const nameEl = row.querySelector('.pss-name');
       nameEl.textContent = name; nameEl.title = name;
       const chipBox = row.querySelector('.pss-chips');
-      chips.slice(0, MAX_CHIPS).forEach(c => {
-        const sp = document.createElement('span'); sp.className = 'pss-chip'; sp.textContent = c; sp.title = c; chipBox.appendChild(sp);
-      });
+      const shown = expanded.has(s.uid) ? chips : chips.slice(0, MAX_CHIPS);
+      shown.forEach(raw => chipBox.appendChild(chipEl(normChip(raw))));
       if (chips.length > MAX_CHIPS) {
-        const sp = document.createElement('span'); sp.className = 'pss-chip more';
-        sp.textContent = `+${chips.length - MAX_CHIPS} more`; sp.title = chips.slice(MAX_CHIPS).join('\n'); chipBox.appendChild(sp);
+        const more = document.createElement('div'); more.className = 'pss-chip more';
+        more.textContent = expanded.has(s.uid) ? 'Show less' : `+${chips.length - MAX_CHIPS} more`;
+        more.onclick = () => { expanded.has(s.uid) ? expanded.delete(s.uid) : expanded.add(s.uid); render(); };
+        chipBox.appendChild(more);
       }
       if (!chips.length) chipBox.remove();
-      const meta = row.querySelector('.pss-meta');
-      const isP2 = s.game === 'trade2';
-      meta.innerHTML = `<span class="pss-badge ${isP2 ? 'p2' : ''}">${isP2 ? 'PoE2' : 'PoE1'}</span>`;
-      meta.append(`${s.league} · ${new Date(s.created).toLocaleDateString()}`);
+      row.querySelector('.pss-meta').textContent = s.league;
 
       nameEl.onclick = () => { location.href = s.url; };
       row.querySelector('[data-a=del]').onclick = () => {
