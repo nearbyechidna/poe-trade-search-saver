@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      2.0.1
+// @version      3.0.0
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -52,21 +52,36 @@
     } catch { return null; }
   }
 
-  // ---------- Chips from query (preferred) ----------
-  const dataCache = {};
+  // ---------- Chips from query (preferred), with cached lookups ----------
+  const DATA_TTL = 24 * 3600 * 1000;      // reference data cached for 24h
+  const FAIL_COOLDOWN = 10 * 60 * 1000;   // after a failed request, do not retry for 10 min
+  const mem = {};
   async function getData(p, kind) {
-    const k = p.game + kind;
-    if (dataCache[k]) return dataCache[k];
+    const k = 'poe_saver_data_' + p.game + '_' + kind;
+    if (mem[k]) return mem[k];
+    let cached = null;
+    try { cached = JSON.parse(GM_getValue(k, 'null')); } catch { cached = null; }
+    if (cached && cached.data && Date.now() - cached.t < DATA_TTL) return (mem[k] = cached.data);
+    const failKey = k + '_fail';
+    if (Date.now() - (parseInt(GM_getValue(failKey, 0), 10) || 0) < FAIL_COOLDOWN) return cached ? cached.data : null;
     try {
       const r = await fetch(`/api/${p.game}/data/${kind}`, { credentials: 'same-origin' });
-      dataCache[k] = (await r.json()).result || [];
-    } catch { dataCache[k] = []; }
-    return dataCache[k];
+      if (!r.ok) throw new Error('http ' + r.status);
+      const data = (await r.json()).result || [];
+      GM_setValue(k, JSON.stringify({ t: Date.now(), data }));
+      return (mem[k] = data);
+    } catch {
+      GM_setValue(failKey, Date.now());
+      return cached ? cached.data : null; // stale data is better than none
+    }
   }
 
+  // Returns an array of chips, or null when readable labels are unavailable (caller falls back to the page)
   async function chipsFromQuery(q, p) {
-    const chips = [];
-    if (!q) return chips;
+    if (!q) return null;
+    const hasFilters = Object.values(q.filters || {}).some(g => g && !g.disabled && Object.keys(g.filters || {}).length);
+    const hasStats = (q.stats || []).some(g => (g.filters || []).some(f => !f.disabled));
+    if (!hasFilters && !hasStats) return [];  // nothing to look up, no request needed
     const fmt = (label, v) => {
       if (!v) return label;
       const { min, max, option } = v;
@@ -79,11 +94,18 @@
       if (max != null) return `${label} ≤ ${max}`;
       return label;
     };
-    const [filtersData, statsData] = await Promise.all([getData(p, 'filters'), getData(p, 'stats')]);
     const fl = {}, st = {};
-    filtersData.forEach(g => (g.filters || []).forEach(f => { fl[f.id] = f.text; }));
-    statsData.forEach(g => (g.entries || []).forEach(e => { st[e.id] = e.text; }));
-
+    if (hasFilters) {
+      const fd = await getData(p, 'filters');
+      if (!fd) return null;
+      fd.forEach(g => (g.filters || []).forEach(f => { fl[f.id] = f.text; }));
+    }
+    if (hasStats) {
+      const sd = await getData(p, 'stats');
+      if (!sd) return null;
+      sd.forEach(g => (g.entries || []).forEach(e => { st[e.id] = e.text; }));
+    }
+    const chips = [];
     Object.values(q.filters || {}).forEach(g => {
       if (!g || g.disabled) return;
       Object.entries(g.filters || {}).forEach(([id, v]) => chips.push(fmt(fl[id] || id, v)));
@@ -343,10 +365,13 @@
   root.querySelector('#pss-add').onclick = async () => {
     const p = parseUrl();
     if (!p) { alert('Run a search first so the page has a search URL, then save.'); return; }
-    const q = await fetchQuery(p);
-    const name = readItemName() || fallbackName(q, p);
-    let chips = await chipsFromQuery(q, p);
-    if (!chips.length) chips = readChips();
+    // No network where possible: PoE2 URLs embed the query; only fall back to the API if needed
+    let q = await decodeEmbedded(p.id);
+    let name = readItemName();
+    if (!q && !name) q = await fetchQuery(p);
+    if (!name) name = fallbackName(q, p);
+    let chips = q ? await chipsFromQuery(q, p) : null;
+    if (!chips) chips = readChips();
     const arr = load();
     arr.unshift({
       uid: uid(), id_search: p.id, name, chips,
@@ -377,22 +402,29 @@
   };
 
   // ---------- Migrate old saves (ugly "Search H4sI..." titles) ----------
+  // Runs only for old-style saves, decodes locally (no search API call), tries each entry once.
   async function migrate() {
-    const updates = {};
-    for (const s of load()) {
+    const todo = load().filter(s => {
       const label = s.name || s.title || '';
-      const legacy = /^Search(\s|$)/.test(label) && (!s.chips || !s.name);
-      if (!legacy || !s.id_search) continue;
+      return /^Search(\s|$)/.test(label) && (!s.chips || !s.name) && s.id_search && !s.migTried;
+    });
+    if (!todo.length) return;
+    const updates = {};
+    for (const s of todo) {
       const p = { game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search };
-      const q = await fetchQuery(p);
-      if (!q) continue;
-      const name = fallbackName(q, p);
-      if (/^Search(\s|$)/.test(name)) continue;
-      updates[s.uid] = { name, chips: await chipsFromQuery(q, p) };
+      const q = await decodeEmbedded(s.id_search);
+      const name = q ? fallbackName(q, p) : '';
+      if (!q || /^Search(\s|$)/.test(name)) { updates[s.uid] = { tried: true }; continue; }
+      const chips = await chipsFromQuery(q, p);
+      updates[s.uid] = { name, chips: chips || [], tried: true };
     }
-    if (!Object.keys(updates).length) return;
     const arr = load();
-    arr.forEach(x => { const u = updates[x.uid]; if (u) { x.name = u.name; x.chips = u.chips; delete x.title; } });
+    arr.forEach(x => {
+      const u = updates[x.uid];
+      if (!u) return;
+      x.migTried = true;
+      if (u.name) { x.name = u.name; x.chips = u.chips; delete x.title; }
+    });
     store(arr); render();
   }
 
