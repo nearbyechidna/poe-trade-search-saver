@@ -14,18 +14,20 @@ Install link (copy and share this):
 https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 ```
 
-The script updates itself from this repository through Tampermonkey's normal update check.
+The script updates itself from this repository through Tampermonkey's normal update check. Older versions and release notes are on the [Releases](https://github.com/nearbyechidna/poe-trade-search-saver/releases) page.
 
 ## Features
 
-- Save, rename, reorder (drag) and delete searches. Saved searches stay in your browser only.
-- Each card lists its filters as rows with **MIN** / **MAX** badges. Click a badge to change a value (click outside or press Enter to save), use the small x in the badge to clear it, or hover a row and click the red x to remove that filter.
-- The last search you opened is marked **ACTIVE**.
-- **Quick insert filters** adds common stat filters (unticked) for armour, rings, amulets, attack weapons and spell weapons. The lists are in the `QUICK_SETS` block at the top of the quick insert code.
-- Cheapest price on every card, logged as soon as you save a search and refreshed gently in the background (2 requests per search, paced, and it stops when the site rate-limits). Click a price to refresh it and watch a live timer.
-- Optional price-drop alerts: press the bell on a card, choose the percentage, and get a desktop notification when the cheapest price drops by that much since the last check (watched searches are checked every 15 minutes).
-- The filters panel opens by itself when the page loads.
-- Export and import your saved searches as a JSON file.
+- Save, rename and delete searches. Saved searches stay in your browser only.
+- Folders: group searches, collapse or expand them, share a folder as a code and import a folder someone shared with you.
+- Live drag and drop: the card moves with your pointer and the list shows the result before you let go.
+- Each card shows its filters with **MIN** / **MAX** badges, a buyout price block with the currency, and a heading bar that collapses or expands the filters. Click a badge to change a value, or hover a row and click the red x to remove that filter.
+- Ctrl+click a card to update it with the current search.
+- **Quick insert filters** adds common stat filters (unticked) for armour, rings, amulets, attack weapons and spell weapons.
+- Cheapest price on every card, logged when you save a search and refreshed gently in the background. Click a price to refresh it.
+- Optional price-drop alerts: press the bell on a card and choose the percentage.
+- English and Portuguese (Brazil) interface, switchable with the flags in the header. Game terms such as filter names stay in English.
+- Export and import all your saved searches as a JSON file.
 
 ## Notes
 
