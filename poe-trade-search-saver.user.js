@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      22.0.0
+// @version      31.0.0
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -11,6 +11,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_notification
+// @grant        GM_setClipboard
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -26,6 +27,99 @@
   const store = (list) => GM_setValue(KEY, JSON.stringify(list));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const clean = (t) => (t || '').replace(/\s+/g, ' ').trim();
+
+  // ---------- Language (interface only: buttons and tooltips; filter names and other game terms stay in English) ----------
+  const LANG_KEY = 'poe_saver_lang';
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  const STR = {
+    en: {
+      toggle: 'Toggle sidebar', title: 'Saved searches', save: '\u{1F4BE} Save current search',
+      quick: '\u26A1 Quick insert filters into current search', quickTip: 'Add common stat filters for the item in the current search',
+      newFolder: '\u{1F4C1} New folder', newFolderTip: 'Create an empty folder', newFolderName: 'New folder', sharedFolderName: 'Shared folder', folder: 'Folder',
+      impFolder: '\u{1F4E5} Import shared folder', impFolderTip: 'Import a folder that someone shared with you',
+      collapseAll: '\u229F Collapse folders', expandAll: '\u229E Expand folders', foldAllTip: 'Collapse or expand all folders',
+      exp: '\u2B07 Export all searches', expTip: 'Download ALL saved searches and folders as one JSON file',
+      imp: '\u2B06 Import all searches', impTip: 'Add ALL saved searches from a JSON file you exported earlier',
+      prices: '\u21BB Prices', pricesTip: 'Refresh all cheapest prices now',
+      langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
+      drag: 'Drag to reorder', emptyList: 'No saved searches yet.<br>Run a search and press Save.',
+      bell: 'Notify me when the price drops', bellOn: (p) => `Watching: alert on a ${p}% drop or more (click to change)`,
+      upd: 'Update this saved search with the current search (or Ctrl+click the card)', ren: 'Rename', del: 'Delete this saved search',
+      show: 'Show', hide: 'Hide', barShowTip: 'Click to show the filters and buyout price', barHideTip: 'Click to hide the filters',
+      nFilters: (n) => `${n} ${plural(n, 'filter', 'filters')}`, noFilters: 'No filters', anyCur: 'any currency', anyCurrency: 'Any currency', unknownCur: 'Unknown currency',
+      showLess: 'Show less', more: (n) => `+${n} more`,
+      notSet: 'Not set \u2014 click to set a value', changeVal: 'Click to change this value', rmFilter: 'Remove this filter', rmBuy: 'Remove the buyout price filter', clearVal: 'Clear this value',
+      buyTip: (cur, min, max) => `Buyout price: ${cur}${min !== undefined ? ', min ' + min : ''}${max !== undefined ? ', max ' + max : ''}`,
+      share: '\u2934 Share', copied: 'Copied \u2713', shareTip: 'Copy a code that other people can import', renFolder: 'Rename folder', delFolder: 'Delete folder (the searches are kept)',
+      folderEmpty: 'Drag saved searches here', folderIsEmpty: 'This folder is empty',
+      codeCopied: (n) => `Code copied: ${n} ${plural(n, 'search', 'searches')}`, copyPrompt: 'Copy this share code:',
+      notCode: 'This is not a shared folder code.', badCode: 'The code is damaged or incomplete.', noSearchesInCode: 'The folder in this code has no searches.',
+      imported: (n) => `Imported ${n} ${plural(n, 'search', 'searches')}`, pasteCode: 'Paste a shared folder code here', impGo: 'Import folder', cancel: 'Cancel',
+      saved: 'Saved', filterRemoved: 'Filter removed',
+      aReadSaved: 'Could not read this saved search.', aFilterList: 'Could not load the filter list from the trade site. Try again in a moment.',
+      aFindFilter: 'Could not find that filter in the saved search.', aNumber: 'Enter a number (or leave it empty to remove the value).',
+      aRunFirstSave: 'Run a search first so the page has a search URL, then save.', aRunFirstUpd: 'Run a search first, then press update.',
+      aStatList: 'Could not load the stat list from the trade site. Try again in a moment.', aSkipped: 'Some filters were not found on the trade site and were skipped:',
+      aRunFirstQuick: 'Run a search first so the page has a search URL, then use quick insert.', aReadCurrent: 'Could not read the current search.',
+      aQuickType: 'Quick insert does not recognise this item type (armour, rings, amulets and weapons are covered).',
+      impFailed: 'Import failed: ', badFormat: 'bad format',
+      watchLabel: 'Alert when price drops by', watchSave: 'Save', watchEnable: 'Enable', watchOff: 'Turn off',
+      nWatchOn: 'Price watch on', nWatchText: (name, p) => `${name}: alert on a ${p}% drop or more`, nDrop: 'Price drop: ',
+      nDropText: (f, t, c, p, total) => `${f} \u2192 ${t} ${c} (\u2212${p}%)${total != null ? ', ' + total + ' listed' : ''}`,
+      checking: 'Checking\u2026', queued: 'Queued\u2026', inQueue: (s) => `${s}s in queue`,
+      checkingTip: 'Checking the cheapest price. The number after the slash is how long this usually takes', queuedTip: 'Waiting for the checks ahead of it',
+      refreshTip: 'Click to refresh this price', notChecked: 'price not checked yet', noListings: 'No listings', listed: (n) => `${n} listed`,
+      dropTip: (age) => `Price dropped ${age}. Click to dismiss`,
+      justNow: 'just now', minAgo: (m) => `${m}m ago`, hAgo: (h) => `${h}h ago`, dAgo: (d) => `${d}d ago`,
+      otherTab: 'Another tab is updating prices', upToDate: 'Prices are up to date', updating: (i, n) => `Updating prices ${i}/${n}`,
+      limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
+    },
+    pt: {
+      toggle: 'Mostrar/ocultar a barra lateral', title: 'Buscas salvas', save: '\u{1F4BE} Salvar busca atual',
+      quick: '\u26A1 Inserir filtros r\u00E1pidos na busca atual', quickTip: 'Adiciona filtros de atributos comuns para o item da busca atual',
+      newFolder: '\u{1F4C1} Nova pasta', newFolderTip: 'Cria uma pasta vazia', newFolderName: 'Nova pasta', sharedFolderName: 'Pasta compartilhada', folder: 'Pasta',
+      impFolder: '\u{1F4E5} Importar pasta compartilhada', impFolderTip: 'Importa uma pasta que algu\u00E9m compartilhou com voc\u00EA',
+      collapseAll: '\u229F Recolher pastas', expandAll: '\u229E Expandir pastas', foldAllTip: 'Recolher ou expandir todas as pastas',
+      exp: '\u2B07 Exportar todas as buscas', expTip: 'Baixa TODAS as buscas salvas e pastas em um \u00FAnico arquivo JSON',
+      imp: '\u2B06 Importar todas as buscas', impTip: 'Adiciona TODAS as buscas salvas de um arquivo JSON exportado antes',
+      prices: '\u21BB Pre\u00E7os', pricesTip: 'Atualiza agora todos os pre\u00E7os mais baratos',
+      langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
+      drag: 'Arraste para reordenar', emptyList: 'Nenhuma busca salva ainda.<br>Fa\u00E7a uma busca e clique em Salvar.',
+      bell: 'Avisar quando o pre\u00E7o cair', bellOn: (p) => `Monitorando: avisa em quedas de ${p}% ou mais (clique para alterar)`,
+      upd: 'Atualiza esta busca salva com a busca atual (ou Ctrl+clique no card)', ren: 'Renomear', del: 'Excluir esta busca salva',
+      show: 'Mostrar', hide: 'Ocultar', barShowTip: 'Clique para mostrar os filtros e o buyout', barHideTip: 'Clique para ocultar os filtros',
+      nFilters: (n) => `${n} ${plural(n, 'filtro', 'filtros')}`, noFilters: 'Sem filtros', anyCur: 'qualquer moeda', anyCurrency: 'Qualquer moeda', unknownCur: 'Moeda desconhecida',
+      showLess: 'Mostrar menos', more: (n) => `+${n} mais`,
+      notSet: 'N\u00E3o definido \u2014 clique para definir um valor', changeVal: 'Clique para alterar este valor', rmFilter: 'Remover este filtro', rmBuy: 'Remover o filtro de buyout', clearVal: 'Limpar este valor',
+      buyTip: (cur, min, max) => `Buyout: ${cur}${min !== undefined ? ', m\u00EDn. ' + min : ''}${max !== undefined ? ', m\u00E1x. ' + max : ''}`,
+      share: '\u2934 Compartilhar', copied: 'Copiado \u2713', shareTip: 'Copia um c\u00F3digo que outras pessoas podem importar', renFolder: 'Renomear pasta', delFolder: 'Excluir pasta (as buscas s\u00E3o mantidas)',
+      folderEmpty: 'Arraste buscas salvas para c\u00E1', folderIsEmpty: 'Esta pasta est\u00E1 vazia',
+      codeCopied: (n) => `C\u00F3digo copiado: ${n} ${plural(n, 'busca', 'buscas')}`, copyPrompt: 'Copie este c\u00F3digo de compartilhamento:',
+      notCode: 'Este n\u00E3o \u00E9 um c\u00F3digo de pasta compartilhada.', badCode: 'O c\u00F3digo est\u00E1 danificado ou incompleto.', noSearchesInCode: 'A pasta deste c\u00F3digo n\u00E3o tem buscas.',
+      imported: (n) => `${n} ${plural(n, 'busca importada', 'buscas importadas')}`, pasteCode: 'Cole aqui o c\u00F3digo da pasta compartilhada', impGo: 'Importar pasta', cancel: 'Cancelar',
+      saved: 'Salvo', filterRemoved: 'Filtro removido',
+      aReadSaved: 'N\u00E3o foi poss\u00EDvel ler esta busca salva.', aFilterList: 'N\u00E3o foi poss\u00EDvel carregar a lista de filtros do site de com\u00E9rcio. Tente novamente em instantes.',
+      aFindFilter: 'N\u00E3o foi poss\u00EDvel encontrar esse filtro na busca salva.', aNumber: 'Digite um n\u00FAmero (ou deixe vazio para remover o valor).',
+      aRunFirstSave: 'Fa\u00E7a uma busca primeiro para que a p\u00E1gina tenha uma URL de busca e depois salve.', aRunFirstUpd: 'Fa\u00E7a uma busca primeiro e depois clique em atualizar.',
+      aStatList: 'N\u00E3o foi poss\u00EDvel carregar a lista de atributos do site de com\u00E9rcio. Tente novamente em instantes.', aSkipped: 'Alguns filtros n\u00E3o foram encontrados no site de com\u00E9rcio e foram ignorados:',
+      aRunFirstQuick: 'Fa\u00E7a uma busca primeiro para que a p\u00E1gina tenha uma URL de busca e depois use a inser\u00E7\u00E3o r\u00E1pida.', aReadCurrent: 'N\u00E3o foi poss\u00EDvel ler a busca atual.',
+      aQuickType: 'A inser\u00E7\u00E3o r\u00E1pida n\u00E3o reconhece este tipo de item (armaduras, an\u00E9is, amuletos e armas s\u00E3o suportados).',
+      impFailed: 'Falha ao importar: ', badFormat: 'formato inv\u00E1lido',
+      watchLabel: 'Avisar se o pre\u00E7o cair em', watchSave: 'Salvar', watchEnable: 'Ativar', watchOff: 'Desativar',
+      nWatchOn: 'Monitoramento de pre\u00E7o ativado', nWatchText: (name, p) => `${name}: avisa em quedas de ${p}% ou mais`, nDrop: 'Queda de pre\u00E7o: ',
+      nDropText: (f, t, c, p, total) => `${f} \u2192 ${t} ${c} (\u2212${p}%)${total != null ? ', ' + total + ' an\u00FAncios' : ''}`,
+      checking: 'Verificando\u2026', queued: 'Na fila\u2026', inQueue: (s) => `${s}s na fila`,
+      checkingTip: 'Verificando o menor pre\u00E7o. O n\u00FAmero depois da barra \u00E9 quanto tempo isso costuma levar', queuedTip: 'Aguardando as verifica\u00E7\u00F5es \u00E0 frente',
+      refreshTip: 'Clique para atualizar este pre\u00E7o', notChecked: 'pre\u00E7o ainda n\u00E3o verificado', noListings: 'Sem an\u00FAncios', listed: (n) => `${n} ${plural(n, 'an\u00FAncio', 'an\u00FAncios')}`,
+      dropTip: (age) => `O pre\u00E7o caiu ${age}. Clique para dispensar`,
+      justNow: 'agora mesmo', minAgo: (m) => `h\u00E1 ${m} min`, hAgo: (h) => `h\u00E1 ${h} h`, dAgo: (d) => `h\u00E1 ${d} d`,
+      otherTab: 'Outra aba est\u00E1 atualizando os pre\u00E7os', upToDate: 'Os pre\u00E7os est\u00E3o atualizados', updating: (i, n) => `Atualizando pre\u00E7os ${i}/${n}`,
+      limitedRetry: (m) => `Limite de requisi\u00E7\u00F5es, tente em ${m} min`, limitedPaused: (m) => `Limite de requisi\u00E7\u00F5es, pausado por ${m} min`, updFailed: 'Falha ao atualizar os pre\u00E7os'
+    }
+  };
+  let LANG = GM_getValue(LANG_KEY, '');
+  if (!STR[LANG]) LANG = /^pt/i.test(navigator.language || '') ? 'pt' : 'en';
+  const T = (k, ...a) => { const v = (STR[LANG] && STR[LANG][k] !== undefined) ? STR[LANG][k] : STR.en[k]; return typeof v === 'function' ? v(...a) : v; };
 
   // ---------- URL / query ----------
   function parseUrl() {
@@ -112,11 +206,14 @@
       }
       return c;
     };
-    const fl = {}, st = {};
+    const fl = {}, st = {}, po = {};   // po: buyout currency id -> display name
     if (hasFilters) {
       const fd = await getData(p, 'filters');
       if (!fd) return null;
-      fd.forEach(g => (g.filters || []).forEach(f => { fl[f.id] = f.text; }));
+      fd.forEach(g => (g.filters || []).forEach(f => {
+        fl[f.id] = f.text;
+        if (f.id === 'price' && f.option && f.option.options) f.option.options.forEach(op => { po[op.id] = op.text; });
+      }));
     }
     if (hasStats) {
       const sd = await getData(p, 'stats');
@@ -126,7 +223,13 @@
     const chips = [];
     Object.entries(q.filters || {}).forEach(([gk, g]) => {
       if (!g || g.disabled) return;
-      Object.entries(g.filters || {}).forEach(([id, v]) => chips.push(Object.assign(mk(fl[id] || id, v), { ref: ['f', gk, id] })));
+      Object.entries(g.filters || {}).forEach(([id, v]) => {
+        const c = Object.assign(mk(fl[id] || id, v), { ref: ['f', gk, id] });
+        if (gk === 'trade_filters' && id === 'price') {   // the buyout price filter: currency + min/max
+          c.price = true; c.curId = v && v.option ? String(v.option) : ''; c.cur = po[c.curId] || ''; delete c.o;
+        }
+        chips.push(c);
+      });
     });
     (q.stats || []).forEach((group, gi) => {
       const grp = group.type === 'not' ? 'NOT' : group.type === 'count' ? 'Count' : '';
@@ -267,7 +370,7 @@
     const v = document.createElement('span'); v.className = 'pss-v ' + cls;
     if (tag) { const b = document.createElement('b'); b.textContent = tag; v.appendChild(b); }
     v.appendChild(document.createTextNode(value));
-    if (onEdit) { v.classList.add('edit'); v.title = cls.includes('empty') ? 'Not set \u2014 click to set a value' : 'Click to change this value'; v.onclick = (e) => { e.stopPropagation(); onEdit(v); }; }
+    if (onEdit) { v.classList.add('edit'); v.title = cls.includes('empty') ? T('notSet') : T('changeVal'); v.onclick = (e) => { e.stopPropagation(); onEdit(v); }; }
     return v;
   }
   function chipEl(c, s) {
@@ -289,10 +392,57 @@
     }
     el.title = [c.t, c.l, hasMin ? 'min ' + c.min : '', hasMax ? 'max ' + c.max : '', c.o || ''].filter(Boolean).join(' ');
     if (s) {
-      const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = 'Remove this filter';
+      const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = T('rmFilter');
       x.onclick = (e) => { e.stopPropagation(); removeFilter(s, c); };
       el.appendChild(x);
     }
+    return el;
+  }
+
+  // ---------- Buyout price block ----------
+  const isPrice = (c) => c && typeof c === 'object' && (c.price || c.l === 'Buyout Price');
+  const COINS = { exalted: ['Ex', '#e8c765'], divine: ['Dv', '#a9d8ff'], chaos: ['Ch', '#e0833a'], alch: ['Al', '#e3cf8a'], mirror: ['Mi', '#c9d7e6'],
+    annul: ['An', '#d1b0ea'], regal: ['Rg', '#8ccbf0'], vaal: ['Va', '#d05050'], aug: ['Au', '#8fb4ea'], transmute: ['Tr', '#93a8d8'], chance: ['Cn', '#98c98a'] };
+  function coinFor(id, text) {
+    const k = String(id || '').toLowerCase();
+    if (COINS[k]) return COINS[k];
+    const w = (text || '').replace(/\b(orb|of|the|a|scroll)\b/ig, '').trim().split(/\s+/)[0] || '?';
+    return [w.slice(0, 2).replace(/^./, x => x.toUpperCase()), '#c8a35a'];
+  }
+  function filterSummary(n, buy) {
+    let t = n ? T('nFilters', n) : T('noFilters');
+    if (buy) {
+      const cur = buy.cur || buy.o || (buy.curId && buy.curId !== 'any' ? buy.curId : '');
+      const hasMin = buy.min !== undefined, hasMax = buy.max !== undefined;
+      const rng = hasMin && hasMax ? `${buy.min}\u2013${buy.max}` : hasMax ? `\u2264${buy.max}` : hasMin ? `\u2265${buy.min}` : '';
+      t += ` \u00b7 buyout ${[rng, cur || T('anyCur')].filter(Boolean).join(' ')}`;
+    }
+    return t;
+  }
+
+  function priceEl(c, s) {
+    const el = document.createElement('div'); el.className = 'pss-buy';
+    const curText = c.cur || c.o || '';
+    const any = !curText && (!c.curId || c.curId === 'any');
+    const [code, color] = coinFor(c.curId, curText);
+    const coin = document.createElement('span'); coin.className = 'pss-coin';
+    coin.textContent = any ? '?' : code; coin.style.setProperty('--coin', any ? '#8f7f64' : color);
+    const main = document.createElement('span'); main.className = 'pss-buy-main';
+    const lab = document.createElement('span'); lab.className = 'pss-buy-label'; lab.textContent = 'Buyout price in';
+    const cur = document.createElement('span'); cur.className = 'pss-buy-cur'; cur.textContent = any ? T('anyCurrency') : (curText || T('unknownCur'));
+    main.append(lab, cur);
+    const vals = document.createElement('span'); vals.className = 'pss-vals';
+    const hasMin = c.min !== undefined, hasMax = c.max !== undefined;
+    const ed = (which) => (node) => startValueEdit(node, s, c, which);
+    vals.appendChild(valEl(hasMin ? 'min' : 'min empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
+    vals.appendChild(valEl(hasMax ? 'max' : 'max empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
+    el.append(coin, main, vals);
+    if (s) {
+      const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = T('rmBuy');
+      x.onclick = (e) => { e.stopPropagation(); removeFilter(s, c); };
+      el.appendChild(x);
+    }
+    el.title = T('buyTip', any ? T('anyCur') : curText, c.min, c.max);
     return el;
   }
 
@@ -316,7 +466,7 @@
     };
     // small button that empties the value (mousedown is cancelled so the input keeps focus and does not save first)
     const clr = document.createElement('span');
-    clr.className = 'pss-vclear'; clr.textContent = '\u2715'; clr.title = 'Clear this value';
+    clr.className = 'pss-vclear'; clr.textContent = '\u2715'; clr.title = T('clearVal');
     clr.onmousedown = (e) => { e.preventDefault(); e.stopPropagation(); };
     clr.onclick = (e) => { e.stopPropagation(); input.value = ''; finish(true); };
     const sync = () => { clr.style.display = input.value.trim() === '' ? 'none' : ''; };
@@ -340,16 +490,16 @@
   async function mutateSavedFilter(s, c, mutate, okMsg) {
     const p = { game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search };
     const src = await readSavedQuery(s);
-    if (!src) { alert('Could not read this saved search.'); render(); return; }
+    if (!src) { alert(T('aReadSaved')); render(); return; }
     const q = src.q;
     const chips = await chipsFromQuery(q, p);
-    if (!chips) { alert('Could not load the filter list from the trade site. Try again in a moment.'); render(); return; }
+    if (!chips) { alert(T('aFilterList')); render(); return; }
     const same = (a) => a.l === c.l && (a.t || '') === (c.t || '');
     const lbl = (a) => a.l === c.l;
     const eqv = (x, y) => String(x) === String(y);
     const target = chips.find(a => same(a) && eqv(a.min, c.min) && eqv(a.max, c.max)) || chips.find(same) ||
       chips.find(a => lbl(a) && eqv(a.min, c.min) && eqv(a.max, c.max)) || chips.find(lbl);
-    if (!target || !target.ref) { alert('Could not find that filter in the saved search.'); render(); return; }
+    if (!target || !target.ref) { alert(T('aFindFilter')); render(); return; }
     mutate(q, target.ref);
     const newChips = await chipsFromQuery(q, p);
 
@@ -374,7 +524,7 @@
     let num = null;
     if (text !== '') {
       num = Number(text.replace(',', '.'));
-      if (!isFinite(num)) { alert('Enter a number (or leave it empty to remove the value).'); render(); return; }
+      if (!isFinite(num)) { alert(T('aNumber')); render(); return; }
     }
     await mutateSavedFilter(s, c, (q, ref) => {
       const [kind, i1, i2] = ref;
@@ -383,7 +533,7 @@
       else { const f = q.stats[i1].filters[i2]; holder = f.value = f.value || {}; }
       const set = (k) => { if (num === null) delete holder[k]; else holder[k] = num; };
       if (which === 'eq') { set('min'); set('max'); } else set(which);
-    }, 'Saved');
+    }, T('saved'));
   }
 
   async function removeFilter(s, c) {
@@ -396,7 +546,7 @@
         q.stats[i1].filters.splice(i2, 1);
         if (!q.stats[i1].filters.length) q.stats.splice(i1, 1);
       }
-    }, 'Filter removed');
+    }, T('filterRemoved'));
   }
 
   // ---------- UI ----------
@@ -412,7 +562,13 @@
   #pss-resize{position:absolute;left:-3px;top:0;bottom:0;width:6px;cursor:ew-resize}
   #pss.collapsed #pss-resize{display:none}
   .pss-head{display:flex;align-items:center;gap:8px;padding:10px;background:#221a12;border-bottom:1px solid #5a4630}
-  .pss-title{flex:1;font-weight:600;font-size:15px;color:#e8d3a0;letter-spacing:.3px}
+  .pss-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px;color:#e8d3a0;letter-spacing:.3px}
+  .pss-ver{font-size:11px;font-weight:600;color:#b9a06a;margin-left:4px;letter-spacing:0}
+  .pss-langs{display:flex;gap:5px;flex:none}
+  .pss-lang{width:26px;height:18px;padding:0;border:2px solid transparent;border-radius:3px;background:none;cursor:pointer;opacity:.45;filter:grayscale(.55);overflow:hidden;line-height:0;box-sizing:border-box}
+  .pss-lang svg{width:100%;height:100%;display:block}
+  .pss-lang:hover{opacity:.85}
+  .pss-lang.on{opacity:1;filter:none;border-color:#e0b860;box-shadow:0 0 6px #e0b86088}
   .pss-count{font-size:11px;color:#8a7658;background:#2e2418;border-radius:10px;padding:1px 8px}
   .pss-btn{background:#33281a;color:#e8dcc4;border:1px solid #5f4a32;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px}
   .pss-btn:hover{background:#4d3b27}
@@ -431,10 +587,11 @@
   .pss-item.active .pss-meta{color:#e0b860}
   .pss-item.active .pss-meta::after{content:'  \u25cf ACTIVE';font-weight:700;letter-spacing:.5px}
   .pss-item.dragover{box-shadow:0 -2px 0 #e0b860}
-  .pss-handle{cursor:grab;color:#6f5d44;user-select:none;padding-top:2px}
+  .pss-handle{cursor:grab;flex:none;color:#6f5d44;user-select:none;padding-top:2px}
   .pss-main{flex:1;min-width:0}
-  .pss-name{font-size:15px;font-weight:600;color:#f0dcae;word-break:break-word;cursor:pointer}
-  .pss-name:hover{text-decoration:underline}
+  .pss-hd{display:flex;align-items:center;gap:12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
+  .pss-name{flex:1;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;word-break:break-word;cursor:pointer}
+  .pss-name:hover{color:#fff1c8;text-decoration:underline}
   .pss-chips{display:flex;flex-direction:column;gap:3px;margin:6px 0 5px}
   .pss-chip{display:flex;align-items:center;gap:6px;padding:3px 6px;background:#2a2116;border:1px solid #44352a;border-radius:4px;font-size:12.5px;color:#e2d6bc;line-height:1.3}
   .pss-chip.more{color:#e0b860;border-color:#6b5438;cursor:pointer;justify-content:center;font-size:12px}
@@ -454,13 +611,58 @@
   .pss-v.min{color:#a9dcff;background:#16303f;border-color:#2f6a8c}
   .pss-v.max{color:#ffc88a;background:#40290f;border-color:#8a5a22}
   .pss-v.eq{color:#f4e6b8;background:#3a2f17;border-color:#8c7432}
-  .pss-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;margin:3px 0 0;cursor:pointer}
+  .pss-price{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;text-align:right;cursor:pointer}
+  .pss-price.loading{flex-direction:row;align-items:center;gap:6px}
   .pss-bell.on{background:#5a4318;border-color:#e0b860;opacity:1}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
   .pss-drop:hover{background:#a8352b}
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
   .pss-watch .pss-pct{width:48px;text-align:center}
   .pss-watch .pss-pct.bad{border-color:#d65a4a}
+  .pss-buy{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:6px 0 2px;padding:6px 8px;background:linear-gradient(90deg,#3d2f14,#2a2116);border:1px solid #8c7432;border-left:4px solid #e0b860;border-radius:5px}
+  .pss-coin{--coin:#c8a35a;flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#1a140d;
+    background:radial-gradient(circle at 35% 30%,#fff9,var(--coin) 55%,#0006);border:1px solid #0008;box-shadow:0 0 0 2px #0005,0 0 6px var(--coin)}
+  .pss-buy-main{display:flex;flex-direction:column;flex:1;min-width:90px;line-height:1.2}
+  .pss-buy-label{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:#b9a06a}
+  .pss-buy-cur{font-size:14px;font-weight:700;color:#f4d98a;word-break:break-word}
+  .pss-buy:hover .pss-x{opacity:.85}
+  .pss-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 10px 10px}
+  .pss-tools .pss-btn{flex:1 1 auto;padding:5px 8px}
+  .pss-impbox{margin:0 10px 10px;display:flex;flex-direction:column;gap:6px;padding:8px;background:#1b1610;border:1px solid #6b5438;border-radius:4px}
+  .pss-impbox textarea{width:100%;box-sizing:border-box;height:64px;resize:vertical;background:#0d0a07;color:#e8dcc4;border:1px solid #5f4a32;border-radius:3px;font:11px/1.3 monospace;padding:4px}
+  .pss-impbox .row{display:flex;gap:6px;align-items:center}
+  .pss-impbox .err{color:#ff9a8a;font-size:11.5px}
+  .pss-folder{margin:12px 0 8px;background:#120e0a;border:1px solid #2e2418;border-radius:7px;overflow:hidden}
+  .pss-fhead{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1a140e;border-bottom:1px solid #2e2418;cursor:pointer;user-select:none}
+  .pss-fhead:hover{background:#221a12}
+  .pss-folder.closed .pss-fhead{border-bottom-color:transparent}
+  .pss-caret{color:#9a8662;font-size:12px;width:12px;text-align:center;transition:transform .12s;flex:none}
+  .pss-folder.closed .pss-caret{transform:rotate(-90deg)}
+  .pss-fname{flex:1;min-width:0;font-weight:600;font-size:14px;color:#d8c9a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pss-ficon{font-size:14px;flex:none;opacity:.8}
+  .pss-fcount{font-size:11px;color:#8a7658;background:#261d13;border-radius:9px;padding:0 7px;min-width:12px;text-align:center}
+  .pss-factions{display:flex;gap:4px;align-items:center}
+  .pss-fshare,.pss-purple{background:#4a2f6e;border-color:#9a72d6;color:#f1e6ff}
+  .pss-fshare:hover,.pss-purple:hover{background:#5d3b8a}
+  .pss-fbody{padding:10px 12px 12px}
+  .pss-folder.closed .pss-fbody{display:none}
+  .pss-folder .pss-item{margin:8px 0}
+  .pss-fempty{display:none;padding:9px;text-align:center;color:#8a7658;font-size:12px;border:1px dashed #5a4a36;border-radius:4px;margin-top:6px}
+  .pss-folder.empty .pss-fempty{display:block}
+  .pss-ph{opacity:.4;outline:2px dashed #e0b860;outline-offset:-2px}
+  .pss-folder.pss-ph .pss-fbody{display:none}
+  .pss-ghost{position:fixed;z-index:100001;pointer-events:none;margin:0!important;box-shadow:0 10px 26px #000c;opacity:.96}
+  .pss-folder.pss-dropinto{box-shadow:0 0 0 2px #e0b860,0 0 14px #e0b86088}
+  #pss.pss-dragging,#pss.pss-dragging *{cursor:grabbing!important;user-select:none!important}
+  .pss-fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s ease}
+  .pss-foldin{overflow:hidden;min-height:0}
+  .pss-item.collapsed .pss-fold{grid-template-rows:0fr}
+  .pss-fbar{display:flex;align-items:center;gap:9px;margin:7px 0 4px;padding:9px 11px;min-height:22px;background:#2f2314;border:1px solid #6b5438;border-radius:6px;cursor:pointer;user-select:none;color:#f0dcae;font-weight:600;font-size:12.5px;line-height:1.3}
+  .pss-fbar:hover,.pss-fbar:focus-visible{background:#3a2b17;border-color:#e0b860;outline:none}
+  .pss-fcaret{flex:none;width:14px;text-align:center;color:#e0b860;font-size:13px;transition:transform .12s}
+  .pss-item.collapsed .pss-fcaret{transform:rotate(-90deg)}
+  .pss-ftitle{flex:1;min-width:0;word-break:break-word}
+  .pss-fhint{flex:none;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:#b9a06a;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:1px 6px}
   .pss-vclear{margin-left:5px;font-size:10px;color:#ff9a8a;cursor:pointer;padding:0 2px;border-radius:3px}
   .pss-vclear:hover{background:#5a2020;color:#fff}
   .pss-spin{width:11px;height:11px;border:2px solid #6b5438;border-top-color:#f4d98a;border-radius:50%;animation:pssSpin .8s linear infinite;align-self:center;flex:none}
@@ -468,27 +670,36 @@
   .pss-price .pss-sub.slow{color:#e8a050}
   .pss-price b{color:#f4d98a;font-size:14.5px}
   .pss-price .pss-sub{color:#9a8662;font-size:11px}
+  .pss-price .pss-age{color:#c9b78a;font-size:12.5px;font-weight:400}
   .pss-price:hover b{text-decoration:underline}
   .pss-status{flex:1;align-self:center;font-size:11px;color:#8a7658;text-align:right}
-  .pss-meta{font-size:11px;color:#8a7658}
+  .pss-meta{font-size:11px;color:#8a7658;margin:0 0 4px 2px}
   .pss-actions{display:flex;flex-direction:column;gap:3px}
+  .pss-upd{font-size:19px;padding:1px 8px 3px;opacity:1;background:#1f4a8a;border-color:#5a9bf0;color:#e3f0ff;font-weight:700}
+  .pss-upd:hover{background:#2a5ca8}
+  .pss-del{margin-top:10px;opacity:1;background:#7a1f1f;border-color:#d65a5a;color:#ffdada}
+  .pss-del:hover{background:#9a2828}
   .pss-edit{width:100%;box-sizing:border-box;background:#0d0a07;color:#fff;border:1px solid #c8a35a;border-radius:3px;padding:4px;font:inherit}
-  .pss-foot{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #5a4630}
+  .pss-foot{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid #5a4630}
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '31.0.0').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
     <div class="pss-head">
-      <button class="pss-btn" id="pss-toggle" title="Toggle sidebar">☰</button>
-      <span class="pss-title pss-hide">Saved searches</span>
+      <button class="pss-btn" id="pss-toggle" data-tt="toggle">☰</button>
+      <span class="pss-title pss-hide"><span data-t="title"></span> <span class="pss-ver">v${VER}</span></span>
       <span class="pss-count pss-hide" id="pss-count"></span>
+      <span class="pss-langs pss-hide"><button class="pss-lang" data-lang="en" data-tt="langEn"><svg viewBox="0 0 60 30" preserveAspectRatio="none"><clipPath id="pssuk"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#pssuk)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></button><button class="pss-lang" data-lang="pt" data-tt="langPt"><svg viewBox="0 0 70 50" preserveAspectRatio="none"><rect width="70" height="50" fill="#009b3a"/><path d="M35 5L65 25L35 45L5 25z" fill="#fedf00"/><circle cx="35" cy="25" r="11" fill="#002776"/><path d="M24.5 22Q35 17.5 45.5 28" stroke="#fff" stroke-width="2.2" fill="none"/></svg></button></span>
     </div>
-    <button class="pss-btn pss-save pss-hide" id="pss-add">💾 Save current search</button>
-    <button class="pss-btn pss-quick pss-hide" id="pss-quick" title="Add common stat filters for the item in the current search">⚡ Quick insert filters</button>
+    <button class="pss-btn pss-save pss-hide" id="pss-add" data-t="save"></button>
+    <button class="pss-btn pss-quick pss-hide" id="pss-quick" data-tt="quickTip" data-t="quick"></button>
+    <div class="pss-tools pss-hide" id="pss-tools"><button class="pss-btn" id="pss-newfolder" data-tt="newFolderTip" data-t="newFolder"></button><button class="pss-btn pss-purple" id="pss-impfolder" data-tt="impFolderTip" data-t="impFolder"></button><button class="pss-btn" id="pss-foldall" style="display:none"></button></div>
     <div class="pss-body pss-hide" id="pss-list"></div>
-    <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp">Export</button><button class="pss-btn" id="pss-imp">Import</button><button class="pss-btn" id="pss-prices" title="Refresh all cheapest prices now">\u21bb Prices</button><span class="pss-status" id="pss-status"></span></div>`;
+    <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><span class="pss-status" id="pss-status"></span></div>`;
+
   document.body.appendChild(root);
 
   function applyCollapsed(c) {
@@ -499,45 +710,68 @@
   applyCollapsed(false); // always expanded on page load
 
   const listEl = root.querySelector('#pss-list');
-  let dragId = null;
 
-  function render() {
-    const list = load(); const activeId = getActive();
-    root.querySelector('#pss-count').textContent = list.length || '';
-    listEl.innerHTML = '';
-    if (!list.length) { listEl.innerHTML = '<div class="pss-empty">No saved searches yet.<br>Run a search and press Save.</div>'; return; }
-    list.forEach(s => {
+  function buildRow(s) {
+    const activeId = getActive();
       const name = s.name || s.title || 'Search';
       const chips = s.chips || [];
       const row = document.createElement('div');
       row.className = 'pss-item' + (activeId && activeId === s.uid ? ' active' : '');
-      row.draggable = true;
       row.dataset.uid = s.uid;
-      row.innerHTML = `<span class="pss-handle" title="Drag to reorder">⠿</span>
+      row.innerHTML = `<span class="pss-handle" title="${T('drag')}">⠿</span>
         <div class="pss-main">
-          <div class="pss-name"></div>
-          <div class="pss-price"></div>
-          <div class="pss-chips"></div>
           <div class="pss-meta"></div>
+          <div class="pss-hd"><div class="pss-name"></div><div class="pss-price"></div></div>
+          <div class="pss-fbar" role="button" tabindex="0"><span class="pss-fcaret">\u25be</span><span class="pss-ftitle"></span><span class="pss-fhint"></span></div>
+          <div class="pss-fold"><div class="pss-foldin">
+            <div class="pss-buy-slot"></div>
+            <div class="pss-chips"></div>
+          </div></div>
         </div>
         <div class="pss-actions">
-          <button class="pss-btn pss-icon pss-bell" data-a="bell" title="Notify me when the price drops">🔔</button>
-          <button class="pss-btn pss-icon" data-a="upd" title="Update with current search">\u27f3</button>
-          <button class="pss-btn pss-icon" data-a="ren" title="Rename">✎</button>
-          <button class="pss-btn pss-icon" data-a="del" title="Delete">✕</button>
+          <button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button>
+          <button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button>
+          <button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button>
+          <button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button>
         </div>`;
       const nameEl = row.querySelector('.pss-name');
       nameEl.textContent = name; nameEl.title = name;
       const chipBox = row.querySelector('.pss-chips');
-      const shown = expanded.has(s.uid) ? chips : chips.slice(0, MAX_CHIPS);
-      shown.forEach(raw => chipBox.appendChild(chipEl(normChip(raw), s)));
-      if (chips.length > MAX_CHIPS) {
+      const all = chips.map(normChip);
+      const buy = all.find(isPrice);
+      const rest = all.filter(c => !isPrice(c));
+      const slot = row.querySelector('.pss-buy-slot');
+      if (buy) slot.appendChild(priceEl(buy, s)); else slot.remove();
+      const bar = row.querySelector('.pss-fbar');
+      if (!rest.length && !buy) bar.remove();   // nothing to expand
+      else {
+        const paintBar = () => {
+          const c = row.classList.contains('collapsed');
+          bar.querySelector('.pss-ftitle').textContent = c ? filterSummary(rest.length, buy) : (rest.length ? T('nFilters', rest.length) : 'Buyout price') + (rest.length && buy ? ' + buyout' : '');
+          bar.querySelector('.pss-fhint').textContent = c ? T('show') : T('hide');
+          bar.title = c ? T('barShowTip') : T('barHideTip');
+        };
+        if (s.collapsed) row.classList.add('collapsed');
+        paintBar();
+        const toggleCard = (e) => {
+          e.stopPropagation();
+          const c = row.classList.toggle('collapsed');
+          const arr = load(); const t = arr.find(x => x.uid === s.uid);
+          if (t) { if (c) t.collapsed = true; else delete t.collapsed; store(arr); }
+          paintBar();
+        };
+        bar.onclick = toggleCard;
+        bar.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCard(e); } };
+      }
+      const shown = expanded.has(s.uid) ? rest : rest.slice(0, MAX_CHIPS);
+      shown.forEach(c => chipBox.appendChild(chipEl(c, s)));
+      if (rest.length > MAX_CHIPS) {
         const more = document.createElement('div'); more.className = 'pss-chip more';
-        more.textContent = expanded.has(s.uid) ? 'Show less' : `+${chips.length - MAX_CHIPS} more`;
+        more.textContent = expanded.has(s.uid) ? T('showLess') : T('more', rest.length - MAX_CHIPS);
         more.onclick = () => { expanded.has(s.uid) ? expanded.delete(s.uid) : expanded.add(s.uid); render(); };
         chipBox.appendChild(more);
       }
-      if (!chips.length) chipBox.remove();
+      if (!rest.length) chipBox.remove();
       row.querySelector('.pss-meta').textContent = s.league;
       paintPrice(row, s);
 
@@ -550,24 +784,116 @@
         store(load().filter(x => x.uid !== s.uid)); if (getActive() === s.uid) setActive(''); render();
       };
       const bell = row.querySelector('[data-a=bell]');
-      if (s.watch) { bell.classList.add('on'); bell.title = `Watching: alert on a ${s.watch.pct}% drop or more (click to change)`; }
+      if (s.watch) { bell.classList.add('on'); bell.title = T('bellOn', s.watch.pct); }
       bell.onclick = () => openWatchPanel(row, s);
       row.querySelector('[data-a=upd]').onclick = () => updateSearch(s, name);
+      row.addEventListener('click', (e) => {   // Ctrl+click anywhere on the card = the update button
+        if (!(e.ctrlKey || e.metaKey) || e.target.closest('button,input,textarea')) return;
+        e.preventDefault(); e.stopPropagation(); updateSearch(s, name);
+      }, true);
       row.querySelector('[data-a=ren]').onclick = () => startRename(row, s, name);
-      row.ondragstart = e => { dragId = s.uid; e.dataTransfer.effectAllowed = 'move'; };
-      row.ondragover = e => { e.preventDefault(); row.classList.add('dragover'); };
-      row.ondragleave = () => row.classList.remove('dragover');
-      row.ondrop = e => {
-        e.preventDefault(); row.classList.remove('dragover');
-        if (!dragId || dragId === s.uid) return;
-        const arr = load();
-        const [moved] = arr.splice(arr.findIndex(x => x.uid === dragId), 1);
-        arr.splice(arr.findIndex(x => x.uid === s.uid), 0, moved);
-        store(arr); dragId = null; render();
-      };
-      listEl.appendChild(row);
+      return row;
+  }
+
+  const SHARE_PREFIX = 'PSS1.';
+
+  function buildFolder(f, kids) {
+    const el = document.createElement('div');
+    el.className = 'pss-folder' + (f.open === false ? ' closed' : '');
+    el.dataset.uid = f.uid;
+    el.innerHTML = `<div class="pss-fhead">
+        <span class="pss-handle" title="${T('drag')}">\u283f</span>
+        <span class="pss-caret">\u25be</span>
+        <span class="pss-ficon">\ud83d\udcc1</span>
+        <span class="pss-fname"></span>
+        <span class="pss-fcount"></span>
+        <span class="pss-factions">
+          <button class="pss-btn pss-fshare" title="${T('shareTip')}">${T('share')}</button>
+          <button class="pss-btn pss-icon" data-a="fren" title="${T('renFolder')}">\u270e</button>
+          <button class="pss-btn pss-icon" data-a="fdel" title="${T('delFolder')}">\u2715</button>
+        </span>
+      </div>
+      <div class="pss-fbody"><div class="pss-fempty">${T('folderEmpty')}</div></div>`;
+    const nameEl = el.querySelector('.pss-fname'); nameEl.textContent = f.name || T('folder'); nameEl.title = f.name || T('folder');
+    const body = el.querySelector('.pss-fbody'), hint = el.querySelector('.pss-fempty');
+    kids.forEach(k => body.insertBefore(buildRow(k), hint));
+    el.querySelector('.pss-fhead').onclick = (e) => {
+      if (e.target.closest('button,input')) return;
+      const closed = el.classList.toggle('closed');
+      const arr = load(); const t = arr.find(x => x.uid === f.uid);
+      if (t) { t.open = !closed; store(arr); }
+      updateFolderUi();
+    };
+    el.querySelector('.pss-fshare').onclick = (e) => { e.stopPropagation(); shareFolder(f, e.currentTarget); };
+    el.querySelector('[data-a=fren]').onclick = (e) => { e.stopPropagation(); startFolderRename(el, f); };
+    el.querySelector('[data-a=fdel]').onclick = (e) => {
+      e.stopPropagation();   // the searches stay, they just move out of the folder
+      store(load().filter(x => x.uid !== f.uid).map(x => { if (x.folder === f.uid) delete x.folder; return x; }));
+      render();
+    };
+    return el;
+  }
+
+  function updateFolderUi() {
+    const all = [...listEl.querySelectorAll('.pss-folder')];
+    const fa = root.querySelector('#pss-foldall');
+    if (fa) {
+      fa.style.display = all.length ? '' : 'none';
+      fa.textContent = all.some(f => !f.classList.contains('closed')) ? T('collapseAll') : T('expandAll'); fa.title = T('foldAllTip');
+    }
+    listEl.querySelectorAll('.pss-folder').forEach(f => {
+      const n = f.querySelectorAll(':scope > .pss-fbody > .pss-item').length;
+      f.querySelector('.pss-fcount').textContent = n;
+      f.classList.toggle('empty', n === 0);
     });
   }
+
+  function startFolderRename(block, f) {
+    const nameEl = block.querySelector('.pss-fname');
+    if (!nameEl) return;
+    const input = document.createElement('input');
+    input.className = 'pss-edit'; input.value = f.name || ''; input.style.flex = '1';
+    nameEl.replaceWith(input); input.focus(); input.select();
+    input.onclick = (e) => e.stopPropagation();
+    let finished = false;
+    const done = (save) => {
+      if (finished) return; finished = true;
+      if (save && input.value.trim()) {
+        const arr = load(); const t = arr.find(x => x.uid === f.uid);
+        if (t) { t.name = input.value.trim().slice(0, 60); store(arr); }
+      }
+      render();
+    };
+    input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+    input.onblur = () => done(true);
+  }
+
+  function render() {
+    const list = load();
+    const folderIds = new Set(list.filter(x => x.type === 'folder').map(x => x.uid));
+    root.querySelector('#pss-count').textContent = list.filter(x => x.type !== 'folder').length || '';
+    listEl.innerHTML = '';
+    if (!list.length) { listEl.innerHTML = '<div class="pss-empty">' + T('emptyList') + '</div>'; return; }
+    list.forEach(x => {
+      if (x.type === 'folder') listEl.appendChild(buildFolder(x, list.filter(k => k.type !== 'folder' && k.folder === x.uid)));
+      else if (!x.folder || !folderIds.has(x.folder)) listEl.appendChild(buildRow(x));
+    });
+    updateFolderUi();
+  }
+
+
+  // Re-labels every button and tooltip in the current language, then redraws the cards.
+  function applyLang() {
+    root.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
+    root.querySelectorAll('[data-tt]').forEach(el => { el.title = T(el.dataset.tt); });
+    root.querySelectorAll('.pss-lang').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    const ib = root.querySelector('#pss-impbox'); if (ib) ib.remove();
+    setStatus('');
+    render();
+  }
+  root.querySelectorAll('.pss-lang').forEach(b => {
+    b.onclick = () => { if (b.dataset.lang === LANG) return; LANG = b.dataset.lang; GM_setValue(LANG_KEY, LANG); applyLang(); };
+  });
 
   function startRename(row, s, current) {
     const nameBox = row.querySelector('.pss-name');
@@ -602,9 +928,250 @@
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   };
 
+  // ---------- Drag and drop (live, like the Firefox tab bar) ----------
+  // The dragged card follows the pointer, the original turns into a dashed slot that moves through the list,
+  // and everything else slides out of the way, so you see the result before you let go.
+  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-chip.more';
+  let drag = null;
+
+  function dragPlace(y) {
+    const el = drag.el;
+    const top = [...listEl.children].filter(c => c !== el && (c.classList.contains('pss-item') || c.classList.contains('pss-folder')));
+    const byMid = (arr) => arr.find(c => { const r = c.getBoundingClientRect(); return r.top + r.height / 2 > y; }) || null;
+    let parent = listEl, before = null, into = null;
+    if (drag.isFolder) before = byMid(top);
+    else {
+      const f = top.find(c => {
+        if (!c.classList.contains('pss-folder')) return false;
+        const r = c.getBoundingClientRect(); return y >= r.top && y <= r.bottom;
+      });
+      if (!f) before = byMid(top);
+      else {
+        const h = f.querySelector('.pss-fhead').getBoundingClientRect();
+        const ratio = (y - h.top) / h.height, closed = f.classList.contains('closed');
+        if (ratio < 0.28) before = f;                                   // just above the folder
+        else if (closed && ratio > 0.72) before = top[top.indexOf(f) + 1] || null;   // just below a closed folder
+        else {                                                          // inside the folder
+          into = f;
+          const body = f.querySelector('.pss-fbody');
+          const kids = [...body.children].filter(c => c !== el && c.classList.contains('pss-item'));
+          parent = body;
+          before = closed ? null : (y <= h.bottom ? (kids[0] || null) : byMid(kids));
+          if (!before) before = body.querySelector('.pss-fempty');
+        }
+      }
+    }
+    listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('pss-dropinto', f === into && f.classList.contains('closed')));
+    if (el.parentNode === parent && el.nextElementSibling === before) return;
+    const leaves = [...listEl.querySelectorAll('.pss-item,.pss-fhead')].filter(n => n !== el && !el.contains(n));
+    const first = new Map(leaves.map(n => [n, n.getBoundingClientRect().top]));
+    parent.insertBefore(el, before);
+    updateFolderUi();
+    leaves.forEach(n => {
+      const dy = first.get(n) - n.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1 && n.animate) n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+    });
+  }
+
+  function dragBegin(el, ev) {
+    const r = el.getBoundingClientRect();
+    const isFolder = el.classList.contains('pss-folder');
+    let ghost;
+    if (isFolder) { ghost = document.createElement('div'); ghost.className = 'pss-folder'; ghost.appendChild(el.querySelector('.pss-fhead').cloneNode(true)); }
+    else ghost = el.cloneNode(true);
+    ghost.classList.add('pss-ghost');
+    ghost.style.cssText += `;width:${r.width}px;left:${r.left}px;top:${r.top}px`;
+    document.body.appendChild(ghost);
+    drag = { el, isFolder, ghost, parent: el.parentNode, next: el.nextElementSibling, dy: ev.clientY - r.top, y: ev.clientY, raf: 0 };
+    el.classList.add('pss-ph'); root.classList.add('pss-dragging');
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    const loop = () => {
+      if (!drag) return;
+      const lr = listEl.getBoundingClientRect();
+      const edge = 40;
+      let v = 0;
+      if (drag.y < lr.top + edge) v = -Math.ceil((lr.top + edge - drag.y) / 4);
+      else if (drag.y > lr.bottom - edge) v = Math.ceil((drag.y - (lr.bottom - edge)) / 4);
+      if (v) { const before = listEl.scrollTop; listEl.scrollTop += v; if (listEl.scrollTop !== before) dragPlace(drag.y); }
+      drag.raf = requestAnimationFrame(loop);
+    };
+    drag.raf = requestAnimationFrame(loop);
+    dragPlace(ev.clientY);
+  }
+
+  function dragEnd(commit) {
+    const d = drag; drag = null;
+    cancelAnimationFrame(d.raf); d.ghost.remove();
+    root.classList.remove('pss-dragging');
+    listEl.querySelectorAll('.pss-dropinto').forEach(f => f.classList.remove('pss-dropinto'));
+    d.el.classList.remove('pss-ph');
+    if (!commit || !d.el.isConnected) {
+      if (d.el.isConnected) { d.parent.insertBefore(d.el, d.next); updateFolderUi(); }
+      return;
+    }
+    // rebuild the stored order from what is on screen: folders, then the searches inside each folder
+    const cur = load(); const map = new Map(cur.map(x => [x.uid, x]));
+    const out = [], seen = new Set();
+    const push = (id, folder) => {
+      const x = map.get(id); if (!x || seen.has(id)) return;
+      seen.add(id);
+      if (folder) x.folder = folder; else delete x.folder;
+      out.push(x);
+    };
+    [...listEl.children].forEach(c => {
+      if (c.classList.contains('pss-folder')) {
+        push(c.dataset.uid);
+        c.querySelectorAll(':scope > .pss-fbody > .pss-item').forEach(r => push(r.dataset.uid, c.dataset.uid));
+      } else if (c.classList.contains('pss-item')) push(c.dataset.uid);
+    });
+    cur.forEach(x => { if (!seen.has(x.uid)) out.push(x); });
+    store(out); render();
+  }
+
+  listEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || drag) return;
+    if (e.target.closest(NO_DRAG)) return;
+    const head = e.target.closest('.pss-fhead');
+    const el = head ? head.parentElement : e.target.closest('.pss-item');
+    if (!el) return;
+    const sx = e.clientX, sy = e.clientY;
+    let started = false;
+    const onMove = (ev) => {
+      if (!started) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+        started = true; dragBegin(el, ev);
+      }
+      if (!drag) return;
+      if (!el.isConnected) { finish(false); return; }
+      drag.y = ev.clientY;
+      drag.ghost.style.top = (ev.clientY - drag.dy) + 'px';
+      dragPlace(ev.clientY);
+    };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+    const onKey = (ev) => { if (ev.key === 'Escape') finish(false); };
+    function finish(commit) {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onCancel, true);
+      window.removeEventListener('keydown', onKey, true);
+      if (!started || !drag) return;
+      dragEnd(commit);
+      const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };   // the click that ends a drag must not open the search
+      window.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', stop, true), 120);
+    }
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onCancel, true);
+    window.addEventListener('keydown', onKey, true);
+  });
+
+  // ---------- Folders: new, share, import ----------
+  root.querySelector('#pss-foldall').onclick = () => {
+    const arr = load();
+    const anyOpen = arr.some(x => x.type === 'folder' && x.open !== false);
+    arr.forEach(x => { if (x.type === 'folder') x.open = !anyOpen; });
+    store(arr);
+    listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('closed', anyOpen));
+    updateFolderUi();
+  };
+
+  root.querySelector('#pss-newfolder').onclick = () => {
+    const arr = load();
+    const f = { uid: uid(), type: 'folder', name: T('newFolderName'), open: true, created: Date.now() };
+    arr.unshift(f); store(arr); render();
+    const block = listEl.querySelector(`.pss-folder[data-uid="${f.uid}"]`);
+    if (block) startFolderRename(block, f);
+  };
+
+  async function copyText(text) {
+    try { if (typeof GM_setClipboard === 'function') { GM_setClipboard(text, 'text'); return true; } } catch (e) { /* fall through */ }
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+  }
+
+  async function shareFolder(f, btn) {
+    const kids = load().filter(x => x.type !== 'folder' && x.folder === f.uid && x.id_search);
+    if (!kids.length) { setStatus(T('folderIsEmpty')); setTimeout(() => setStatus(''), 2500); return; }
+    const payload = { v: 1, n: f.name, s: kids.map(k => {
+      const o = { n: k.name || k.title || 'Search', g: k.game, l: k.league, i: k.id_search, c: k.chips || [] };
+      if (k.qcache) o.q = k.qcache;
+      if (k.url && !k.url.includes(k.id_search)) o.u = k.url;
+      return o;
+    }) };
+    const code = SHARE_PREFIX + await encodeEmbedded(payload);
+    if (await copyText(code)) {
+      if (btn && btn.isConnected) { btn.textContent = T('copied'); setTimeout(() => { if (btn.isConnected) btn.textContent = T('share'); }, 2200); }
+      setStatus(T('codeCopied', kids.length)); setTimeout(() => setStatus(''), 3000);
+    } else {
+      window.prompt(T('copyPrompt'), code);
+    }
+  }
+
+  // Shared codes come from other people, so every field is checked and trimmed before it is stored.
+  const cutStr = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  function cleanChip(c) {
+    if (typeof c === 'string') return cutStr(c, 200);
+    if (!c || typeof c !== 'object' || typeof c.l !== 'string') return null;
+    const o = { l: cutStr(c.l, 200) };
+    ['t', 'o', 'cur', 'curId'].forEach(k => { if (typeof c[k] === 'string' && c[k]) o[k] = cutStr(c[k], 200); });
+    ['min', 'max'].forEach(k => { if (typeof c[k] === 'number' && isFinite(c[k])) o[k] = c[k]; else if (typeof c[k] === 'string' && c[k]) o[k] = cutStr(c[k], 20); });
+    if (c.price === true) o.price = true;
+    if (Array.isArray(c.ref) && c.ref.length === 3 && (c.ref[0] === 'f' || c.ref[0] === 's')) {
+      o.ref = [c.ref[0], typeof c.ref[1] === 'number' ? c.ref[1] : cutStr(c.ref[1], 100), typeof c.ref[2] === 'number' ? c.ref[2] : cutStr(c.ref[2], 100)];
+    }
+    return o;
+  }
+  function cleanShared(d) {
+    if (!d || typeof d !== 'object') return null;
+    const game = d.g === 'trade2' ? 'trade2' : 'trade';
+    const league = cutStr(d.l, 80), id = cutStr(d.i, 6000);
+    if (!league || !/^[\w-]+$/.test(id)) return null;
+    const base = game === 'trade2' ? '/trade2/search/poe2/' : '/trade/search/';
+    let url = `${location.origin}${base}${encodeURIComponent(league)}/${id}`;
+    if (typeof d.u === 'string' && d.u.length < 30000 && /^(\/trade2?\/|https:\/\/www\.pathofexile\.com\/trade2?\/)/.test(d.u)) url = d.u.startsWith('/') ? location.origin + d.u : d.u;
+    const out = { name: cutStr(d.n, 120) || 'Search', game, league, id_search: id, url,
+      chips: (Array.isArray(d.c) ? d.c.slice(0, 60) : []).map(cleanChip).filter(x => x !== null) };
+    if (d.q && typeof d.q === 'object' && !Array.isArray(d.q) && JSON.stringify(d.q).length < 20000) out.qcache = d.q;
+    return out;
+  }
+  async function importSharedFolder(raw) {
+    const code = raw.replace(/\s+/g, '');
+    if (!code.startsWith(SHARE_PREFIX)) throw new Error(T('notCode'));
+    const data = await decodeRaw(code.slice(SHARE_PREFIX.length));
+    if (!data || !Array.isArray(data.s)) throw new Error(T('badCode'));
+    const items = data.s.slice(0, 100).map(cleanShared).filter(Boolean);
+    if (!items.length) throw new Error(T('noSearchesInCode'));
+    const f = { uid: uid(), type: 'folder', name: cutStr(data.n, 60) || T('sharedFolderName'), open: true, created: Date.now() };
+    const used = new Set([f.uid]);
+    const mkId = () => { let x; do { x = uid(); } while (used.has(x)); used.add(x); return x; };
+    const kids = items.map(it => Object.assign(it, { uid: mkId(), created: Date.now(), folder: f.uid }));
+    const arr = load(); arr.unshift(f, ...kids); store(arr); render();
+    refreshPrices(false);   // fetch prices for the new searches
+    return kids.length;
+  }
+
+  root.querySelector('#pss-impfolder').onclick = () => {
+    const old = root.querySelector('#pss-impbox');
+    if (old) { old.remove(); return; }
+    const box = document.createElement('div'); box.id = 'pss-impbox'; box.className = 'pss-impbox pss-hide';
+    box.innerHTML = '<textarea spellcheck="false"></textarea><div class="row"><button class="pss-btn" data-a="go"></button><button class="pss-btn" data-a="no"></button><span class="err"></span></div>';
+    box.querySelector('textarea').placeholder = T('pasteCode'); box.querySelector('[data-a=go]').textContent = T('impGo'); box.querySelector('[data-a=no]').textContent = T('cancel');
+    root.querySelector('#pss-tools').after(box);
+    const ta = box.querySelector('textarea'), err = box.querySelector('.err');
+    const go = async () => {
+      err.textContent = '';
+      try { const n = await importSharedFolder(ta.value); box.remove(); setStatus(T('imported', n)); setTimeout(() => setStatus(''), 3000); }
+      catch (e) { err.textContent = e.message || 'Import failed'; }
+    };
+    box.querySelector('[data-a=go]').onclick = go;
+    box.querySelector('[data-a=no]').onclick = () => box.remove();
+    ta.focus();
+  };
+
   async function captureCurrent() {
     const p = parseUrl();
-    if (!p) { alert('Run a search first so the page has a search URL, then save.'); return null; }
+    if (!p) { alert(T('aRunFirstSave')); return null; }
     // No network where possible: PoE2 URLs embed the query; only fall back to the API if needed
     let q = await decodeEmbedded(p.id);
     let name = readItemName();
@@ -626,7 +1193,7 @@
   };
 
   async function updateSearch(s, name) {
-    if (!parseUrl()) { alert('Run a search first, then press update.'); return; }
+    if (!parseUrl()) { alert(T('aRunFirstUpd')); return; }
     const cur = await captureCurrent();
     if (!cur) return;
     const arr = load(); const t = arr.find(x => x.uid === s.uid);
@@ -732,7 +1299,7 @@
   async function applySet(setKey, q, p, cat, ranged) {
     const set = QUICK_SETS[setKey];
     const sd = await getData(p, 'stats');
-    if (!sd) { alert('Could not load the stat list from the trade site. Try again in a moment.'); return; }
+    if (!sd) { alert(T('aStatList')); return; }
     const byKey = {};
     sd.forEach(g => (g.entries || []).forEach(e => {
       const k = String(e.type || '').toLowerCase() + '|' + key(e.text);
@@ -757,7 +1324,7 @@
       have.add(id);
       group.filters.push({ id, disabled: true, value: def.min ? { min: def.min } : {} });  // start unticked; the user enables what they want
     });
-    if (missing.length) alert('Some filters were not found on the trade site and were skipped:\n' + missing.join('\n'));
+    if (missing.length) alert(T('aSkipped') + '\n' + missing.join('\n'));
     const base = p.game === 'trade2' ? '/trade2/search/poe2/' : '/trade/search/';
     location.href = `${base}${encodeURIComponent(p.league)}?q=${encodeURIComponent(JSON.stringify({ query: q, sort: { price: 'asc' } }))}`;
   }
@@ -765,9 +1332,9 @@
   async function quickInsert() {
     const old = root.querySelector('#pss-choice'); if (old) old.remove();
     const p = parseUrl();
-    if (!p) { alert('Run a search first so the page has a search URL, then use quick insert.'); return; }
+    if (!p) { alert(T('aRunFirstQuick')); return; }
     const q = await fetchQuery(p);
-    if (!q) { alert('Could not read the current search.'); return; }
+    if (!q) { alert(T('aReadCurrent')); return; }
     const { set, cat } = await detectKind(q, p);
     const bt = typeof q.type === 'object' && q.type ? q.type.option : q.type;
     const ranged = /bow/.test(cat) || /bow$/i.test(typeof bt === 'string' ? bt : '');
@@ -781,7 +1348,7 @@
       root.querySelector('#pss-quick').after(box);
       return;
     }
-    if (!set) { alert('Quick insert does not recognise this item type (armour, rings, amulets and weapons are covered).'); return; }
+    if (!set) { alert(T('aQuickType')); return; }
     await applySet(set, q, p, cat, ranged);
   }
 
@@ -799,11 +1366,11 @@
     inp.onchange = async () => {
       try {
         const data = JSON.parse(await inp.files[0].text());
-        if (!Array.isArray(data)) throw new Error('bad format');
+        if (!Array.isArray(data)) throw new Error(T('badFormat'));
         const have = new Set(load().map(x => x.uid));
-        store(load().concat(data.filter(x => x && x.url && (x.name || x.title) && !have.has(x.uid))));
+        store(load().concat(data.filter(x => x && !have.has(x.uid) && (x.type === 'folder' ? x.name : (x.url && (x.name || x.title))))));
         render();
-      } catch (e) { alert('Import failed: ' + e.message); }
+      } catch (e) { alert(T('impFailed') + e.message); }
     };
     inp.click();
   };
@@ -830,6 +1397,22 @@
       x.migV2 = true;
       if (u.name) { x.name = u.name; x.chips = u.chips; delete x.title; }
     });
+    store(arr); render();
+  }
+
+  // Old saves stored the buyout filter without its currency; rebuild those chips once from the saved query (no network unless the filter list is not cached).
+  async function migratePrice() {
+    const todo = load().filter(s => !s.migP && (s.chips || []).map(normChip).some(c => isPrice(c) && !c.cur));
+    if (!todo.length) return;
+    const upd = {};
+    for (const s of todo) {
+      const raw = await decodeRaw(s.id_search);
+      const q = raw ? (raw.query || raw) : s.qcache;
+      if (!q) { upd[s.uid] = null; continue; }
+      upd[s.uid] = await chipsFromQuery(q, { game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search });
+    }
+    const arr = load();
+    arr.forEach(x => { if (x.uid in upd) { x.migP = true; if (upd[x.uid]) x.chips = upd[x.uid]; } });
     store(arr); render();
   }
 
@@ -862,14 +1445,14 @@
     row.draggable = false;
     const box = document.createElement('div'); box.className = 'pss-watch';
     const mkBtn = (txt) => { const b = document.createElement('button'); b.className = 'pss-btn'; b.textContent = txt; return b; };
-    const label = document.createElement('span'); label.textContent = 'Alert when price drops by';
+    const label = document.createElement('span'); label.textContent = T('watchLabel');
     const input = document.createElement('input'); input.className = 'pss-vin pss-pct'; input.value = s.watch ? s.watch.pct : 50;
     input.setAttribute('inputmode', 'decimal');
     const pctSign = document.createElement('span'); pctSign.textContent = '%';
-    const ok = mkBtn(s.watch ? 'Save' : 'Enable'), cancel = mkBtn('Cancel');
+    const ok = mkBtn(s.watch ? T('watchSave') : T('watchEnable')), cancel = mkBtn(T('cancel'));
     box.append(label, input, pctSign, ok, cancel);
     if (s.watch) {
-      const off = mkBtn('Turn off');
+      const off = mkBtn(T('watchOff'));
       off.onclick = () => {
         const arr = load(); const t = arr.find(x => x.uid === s.uid);
         if (t) { delete t.watch; delete t.alert; store(arr); }
@@ -887,14 +1470,14 @@
       store(arr); render();
       if (first) {
         if (typeof GM_notification !== 'function' && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-        notify('Price watch on', `${t.name || 'Search'}: alert on a ${n}% drop or more`, null, 'pss-on-' + t.uid, 5000);
+        notify(T('nWatchOn'), T('nWatchText', t.name || 'Search', n), null, 'pss-on-' + t.uid, 5000);
         if (!t.price) refreshPrices(true, [t.uid]);   // get a starting price to compare against
       }
     };
     ok.onclick = commit;
     cancel.onclick = () => render();
     input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') commit(); if (e.key === 'Escape') render(); };
-    row.querySelector('.pss-price').after(box);
+    row.querySelector('.pss-hd').after(box);
     input.focus(); input.select();
   }
 
@@ -904,7 +1487,6 @@
   const PRICE_GAP = 7000;                    // pause between searches
   const PRICE_CHECK_EVERY = 5 * 60 * 1000;   // how often to look for stale prices (cheap, local)
   const BACKOFF_KEY = 'poe_saver_price_backoff';
-  const LOCK_KEY = 'poe_saver_price_lock';
   const CUR_SHORT = { exalted: 'ex', divine: 'div', chaos: 'chaos', mirror: 'mirror', annul: 'annul', regal: 'regal', alch: 'alch', vaal: 'vaal' };
   const DUR_KEY = 'poe_saver_price_ms';
   const loading = new Map();   // uid -> { start, active }   cards that are waiting for / running a price check
@@ -924,7 +1506,7 @@
   function loadText(uid) {
     const ld = loading.get(uid); if (!ld) return '';
     const sec = Math.floor((Date.now() - ld.start) / 1000);
-    return ld.active ? `${sec}s / ~${expectedSec()}s` : `${sec}s in queue`;
+    return ld.active ? `${sec}s / ~${expectedSec()}s` : T('inQueue', sec);
   }
   function tickLoading() {
     listEl.querySelectorAll('.pss-load-t').forEach(el => {
@@ -938,10 +1520,10 @@
 
   function ageText(t) {
     const m = Math.floor((Date.now() - t) / 60000);
-    if (m < 1) return 'just now';
-    if (m < 60) return m + 'm ago';
+    if (m < 1) return T('justNow');
+    if (m < 60) return T('minAgo', m);
     const h = Math.floor(m / 60);
-    return h < 48 ? h + 'h ago' : Math.floor(h / 24) + 'd ago';
+    return h < 48 ? T('hAgo', h) : T('dAgo', Math.floor(h / 24));
   }
 
   function paintPrice(row, s) {
@@ -950,32 +1532,33 @@
     el.innerHTML = '';
     el.style.cursor = '';
     const ld = loading.get(s.uid);
+    el.classList.toggle('loading', !!ld);
     if (ld) {
       const sp = document.createElement('span'); sp.className = 'pss-spin';
-      const lb = document.createElement('b'); lb.textContent = ld.active ? 'Checking\u2026' : 'Queued\u2026';
+      const lb = document.createElement('b'); lb.textContent = ld.active ? T('checking') : T('queued');
       const lt = document.createElement('span'); lt.className = 'pss-sub pss-load-t'; lt.dataset.uid = s.uid; lt.textContent = loadText(s.uid);
-      el.title = ld.active ? 'Checking the cheapest price. The number after the slash is how long this usually takes' : 'Waiting for the checks ahead of it';
+      el.title = ld.active ? T('checkingTip') : T('queuedTip');
       el.onclick = null; el.style.cursor = 'progress';
       el.append(sp, lb, lt);
       return;
     }
-    el.title = 'Click to refresh this price';
+    el.title = T('refreshTip');
     el.onclick = () => refreshPrices(true, [s.uid]);
     const pr = s.price;
     const main = document.createElement('b');
     const sub = document.createElement('span'); sub.className = 'pss-sub';
-    if (!pr) { main.textContent = '\u2014'; sub.textContent = 'price not checked yet'; }
-    else if (pr.none) { main.textContent = 'No listings'; sub.textContent = ageText(pr.t); }
+    if (!pr) { main.textContent = '\u2014'; sub.textContent = T('notChecked'); }
+    else if (pr.none) { main.textContent = T('noListings'); sub.textContent = ageText(pr.t); sub.classList.add('pss-age'); }
     else {
       main.textContent = `${pr.amount} ${CUR_SHORT[pr.currency] || pr.currency}`;
-      sub.textContent = `${pr.total != null ? pr.total + ' listed \u00b7 ' : ''}${ageText(pr.t)}`;
+      sub.textContent = ageText(pr.t); sub.classList.add('pss-age');
     }
     el.appendChild(main); el.appendChild(sub);
     if (s.alert) {
       const d = document.createElement('span'); d.className = 'pss-drop';
       const cu = CUR_SHORT[s.alert.currency] || s.alert.currency;
       d.textContent = `\u25bc ${s.alert.from} \u2192 ${s.alert.to} ${cu} (\u2212${s.alert.pct}%)`;
-      d.title = 'Price dropped ' + ageText(s.alert.t) + '. Click to dismiss';
+      d.title = T('dropTip', ageText(s.alert.t));
       d.onclick = (e) => {
         e.stopPropagation();
         const arr = load(); const t = arr.find(x => x.uid === s.uid);
@@ -1047,8 +1630,11 @@
     return { price: { amount: pr.amount, currency: pr.currency, total: sj.total, t }, cached };
   }
 
-  // Refreshes stale prices one search at a time. Only one tab runs at a time.
-  // `only` = specific searches (a click or a fresh save); they jump the queue if a run is already going.
+  // Only one price run at a time. The lock is a Web Lock: the browser drops it by itself the moment the page
+  // is reloaded or closed, so reloading the trade site can never leave a stale "another tab" lock behind.
+  const LOCK_NAME = 'poe-saver-price-run';
+
+  // `only` = specific searches (a click, a fresh save, a new import); they jump the queue if a run is already going.
   async function refreshPrices(force, only) {
     if (only) { only.forEach(u => loading.set(u, { start: Date.now(), active: false })); repaintPrices(); }
     const giveUp = (msg) => {
@@ -1057,8 +1643,15 @@
     };
     if (priceRun) { if (only) prio.push(...only); return; }
     const backoff = parseInt(GM_getValue(BACKOFF_KEY, 0), 10) || 0;
-    if (Date.now() < backoff) { giveUp(`Rate limited, retry in ${Math.ceil((backoff - Date.now()) / 60000)}m`); return; }
-    if (Date.now() - (parseInt(GM_getValue(LOCK_KEY, 0), 10) || 0) < 60000) { giveUp(only ? 'Another tab is updating prices' : ''); return; }
+    if (Date.now() < backoff) { giveUp(T('limitedRetry', Math.ceil((backoff - Date.now()) / 60000))); return; }
+    if (!navigator.locks || !navigator.locks.request) return runPrices(force, only, giveUp);
+    return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, (lock) => {
+      if (!lock) { giveUp(only ? T('otherTab') : ''); return; }
+      return runPrices(force, only, giveUp);
+    });
+  }
+
+  async function runPrices(force, only, giveUp) {
     const now = Date.now();
     const todo = load()
       .filter(s => s.id_search && (only ? only.includes(s.uid) : (force || (
@@ -1067,7 +1660,7 @@
         (s.watch || document.visibilityState === 'visible')   // a hidden tab only checks watched searches
       ))))
       .sort((a, b) => (b.watch ? 1 : 0) - (a.watch ? 1 : 0) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
-    if (!todo.length) { giveUp(force ? 'Prices are up to date' : ''); if (force) setTimeout(() => setStatus(''), 3000); return; }
+    if (!todo.length) { giveUp(force ? T('upToDate') : ''); if (force) setTimeout(() => setStatus(''), 3000); return; }
     priceRun = true;
     let i = 0;
     try {
@@ -1079,8 +1672,7 @@
         }
         if (i >= todo.length) break;
         const s = todo[i++];
-        GM_setValue(LOCK_KEY, Date.now());
-        setStatus(`Updating prices ${i}/${todo.length}`);
+        setStatus(T('updating', i, todo.length));
         loading.set(s.uid, { start: Date.now(), active: true }); repaintPrices();
         const t0 = Date.now();
         let r;
@@ -1093,8 +1685,8 @@
             t.price = r.price; delete t.priceFail; if (r.cached) t.qcache = r.cached;
             if (drop) {
               t.alert = drop;
-              notify('Price drop: ' + (t.name || 'Search'),
-                `${drop.from} \u2192 ${drop.to} ${CUR_SHORT[drop.currency] || drop.currency} (\u2212${drop.pct}%)${drop.total != null ? ', ' + drop.total + ' listed' : ''}`,
+              notify(T('nDrop') + (t.name || 'Search'),
+                T('nDropText', drop.from, drop.to, CUR_SHORT[drop.currency] || drop.currency, drop.pct, drop.total),
                 t.url, 'pss-drop-' + t.uid, 0);
             }
             store(arr);
@@ -1109,9 +1701,9 @@
       setStatus('');
     } catch (e) {
       const b = parseInt(GM_getValue(BACKOFF_KEY, 0), 10) || 0;
-      setStatus(e && e.message === 'limited' ? `Rate limited, paused ${Math.ceil((b - Date.now()) / 60000)}m` : 'Price update failed');
+      setStatus(e && e.message === 'limited' ? T('limitedPaused', Math.ceil((b - Date.now()) / 60000)) : T('updFailed'));
     } finally {
-      priceRun = false; GM_setValue(LOCK_KEY, 0);
+      priceRun = false;
       loading.clear(); prio.length = 0; repaintPrices();
     }
   }
@@ -1156,7 +1748,8 @@
 
   let last = location.href;
   setInterval(() => { if (location.href !== last) { last = location.href; render(); } }, 700);
-  render();
+  applyLang();
   migrate();
+  migratePrice();
   expandFilters();
 })();
