@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      31.0.0
+// @version      31.1.0
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -42,6 +42,7 @@
       imp: '\u2B06 Import all searches', impTip: 'Add ALL saved searches from a JSON file you exported earlier',
       prices: '\u21BB Prices', pricesTip: 'Refresh all cheapest prices now',
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
+      resize: 'Resize sidebar', resizeTip: 'Drag, or press the arrow keys, to resize',
       drag: 'Drag to reorder', emptyList: 'No saved searches yet.<br>Run a search and press Save.',
       bell: 'Notify me when the price drops', bellOn: (p) => `Watching: alert on a ${p}% drop or more (click to change)`,
       upd: 'Update this saved search with the current search (or Ctrl+click the card)', ren: 'Rename', del: 'Delete this saved search',
@@ -50,6 +51,7 @@
       showLess: 'Show less', more: (n) => `+${n} more`,
       notSet: 'Not set \u2014 click to set a value', changeVal: 'Click to change this value', rmFilter: 'Remove this filter', rmBuy: 'Remove the buyout price filter', clearVal: 'Clear this value',
       buyTip: (cur, min, max) => `Buyout price: ${cur}${min !== undefined ? ', min ' + min : ''}${max !== undefined ? ', max ' + max : ''}`,
+      buyIn: 'Buyout price in',
       share: '\u2934 Share', copied: 'Copied \u2713', shareTip: 'Copy a code that other people can import', renFolder: 'Rename folder', delFolder: 'Delete folder (the searches are kept)',
       folderEmpty: 'Drag saved searches here', folderIsEmpty: 'This folder is empty',
       codeCopied: (n) => `Code copied: ${n} ${plural(n, 'search', 'searches')}`, copyPrompt: 'Copy this share code:',
@@ -84,6 +86,7 @@
       imp: '\u2B06 Importar todas as buscas', impTip: 'Adiciona TODAS as buscas salvas de um arquivo JSON exportado antes',
       prices: '\u21BB Pre\u00E7os', pricesTip: 'Atualiza agora todos os pre\u00E7os mais baratos',
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
+      resize: 'Redimensionar a barra lateral', resizeTip: 'Arraste, ou use as setas do teclado, para redimensionar',
       drag: 'Arraste para reordenar', emptyList: 'Nenhuma busca salva ainda.<br>Fa\u00E7a uma busca e clique em Salvar.',
       bell: 'Avisar quando o pre\u00E7o cair', bellOn: (p) => `Monitorando: avisa em quedas de ${p}% ou mais (clique para alterar)`,
       upd: 'Atualiza esta busca salva com a busca atual (ou Ctrl+clique no card)', ren: 'Renomear', del: 'Excluir esta busca salva',
@@ -92,6 +95,7 @@
       showLess: 'Mostrar menos', more: (n) => `+${n} mais`,
       notSet: 'N\u00E3o definido \u2014 clique para definir um valor', changeVal: 'Clique para alterar este valor', rmFilter: 'Remover este filtro', rmBuy: 'Remover o filtro de buyout', clearVal: 'Limpar este valor',
       buyTip: (cur, min, max) => `Buyout: ${cur}${min !== undefined ? ', m\u00EDn. ' + min : ''}${max !== undefined ? ', m\u00E1x. ' + max : ''}`,
+      buyIn: 'Buyout em',
       share: '\u2934 Compartilhar', copied: 'Copiado \u2713', shareTip: 'Copia um c\u00F3digo que outras pessoas podem importar', renFolder: 'Renomear pasta', delFolder: 'Excluir pasta (as buscas s\u00E3o mantidas)',
       folderEmpty: 'Arraste buscas salvas para c\u00E1', folderIsEmpty: 'Esta pasta est\u00E1 vazia',
       codeCopied: (n) => `C\u00F3digo copiado: ${n} ${plural(n, 'busca', 'buscas')}`, copyPrompt: 'Copie este c\u00F3digo de compartilhamento:',
@@ -193,26 +197,28 @@
     const hasStats = (q.stats || []).some(g => (g.filters || []).some(f => !f.disabled));
     if (!hasFilters && !hasStats) return [];  // nothing to look up, no request needed
     const has = (x) => x !== undefined && x !== null && x !== '';
-    const mk = (l, v, t) => {
+    const mk = (l, v, t, opts) => {
       const c = { l };
       if (t) c.t = t;
       if (v) {
         if (has(v.min)) c.min = v.min;
         if (has(v.max)) c.max = v.max;
-        if (has(v.option) && c.min === undefined && c.max === undefined) {
-          const o = v.option;
+        if (has(v.option)) {
+          let o = v.option;
+          if (opts && opts[o] !== undefined) o = opts[o];   // show the option's text, not its id
           c.o = (o === true || o === 'true') ? 'Yes' : (o === false || o === 'false') ? 'No' : String(o);
         }
       }
       return c;
     };
-    const fl = {}, st = {}, po = {};   // po: buyout currency id -> display name
+    const fl = {}, st = {}, fo = {};   // fo: filter id -> { option id: display text }
     if (hasFilters) {
       const fd = await getData(p, 'filters');
       if (!fd) return null;
       fd.forEach(g => (g.filters || []).forEach(f => {
         fl[f.id] = f.text;
-        if (f.id === 'price' && f.option && f.option.options) f.option.options.forEach(op => { po[op.id] = op.text; });
+        const list = f.option && f.option.options;
+        if (list) { const m = {}; list.forEach(op => { m[op.id] = op.text || op.id; }); fo[f.id] = m; }
       }));
     }
     if (hasStats) {
@@ -224,9 +230,9 @@
     Object.entries(q.filters || {}).forEach(([gk, g]) => {
       if (!g || g.disabled) return;
       Object.entries(g.filters || {}).forEach(([id, v]) => {
-        const c = Object.assign(mk(fl[id] || id, v), { ref: ['f', gk, id] });
+        const c = Object.assign(mk(fl[id] || id, v, '', fo[id]), { ref: ['f', gk, id] });
         if (gk === 'trade_filters' && id === 'price') {   // the buyout price filter: currency + min/max
-          c.price = true; c.curId = v && v.option ? String(v.option) : ''; c.cur = po[c.curId] || ''; delete c.o;
+          c.price = true; c.curId = v && v.option ? String(v.option) : ''; c.cur = (fo.price && fo.price[c.curId]) || ''; delete c.o;
         }
         chips.push(c);
       });
@@ -370,7 +376,12 @@
     const v = document.createElement('span'); v.className = 'pss-v ' + cls;
     if (tag) { const b = document.createElement('b'); b.textContent = tag; v.appendChild(b); }
     v.appendChild(document.createTextNode(value));
-    if (onEdit) { v.classList.add('edit'); v.title = cls.includes('empty') ? T('notSet') : T('changeVal'); v.onclick = (e) => { e.stopPropagation(); onEdit(v); }; }
+    if (onEdit) {
+      v.classList.add('edit'); v.title = cls.includes('empty') ? T('notSet') : T('changeVal');
+      v.tabIndex = 0; v.setAttribute('role', 'button');
+      v.onclick = (e) => { e.stopPropagation(); onEdit(v); };
+      v.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onEdit(v); } };
+    }
     return v;
   }
   function chipEl(c, s) {
@@ -393,7 +404,9 @@
     el.title = [c.t, c.l, hasMin ? 'min ' + c.min : '', hasMax ? 'max ' + c.max : '', c.o || ''].filter(Boolean).join(' ');
     if (s) {
       const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = T('rmFilter');
+      x.tabIndex = 0; x.setAttribute('role', 'button'); x.setAttribute('aria-label', T('rmFilter'));
       x.onclick = (e) => { e.stopPropagation(); removeFilter(s, c); };
+      x.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); removeFilter(s, c); } };
       el.appendChild(x);
     }
     return el;
@@ -428,7 +441,7 @@
     const coin = document.createElement('span'); coin.className = 'pss-coin';
     coin.textContent = any ? '?' : code; coin.style.setProperty('--coin', any ? '#8f7f64' : color);
     const main = document.createElement('span'); main.className = 'pss-buy-main';
-    const lab = document.createElement('span'); lab.className = 'pss-buy-label'; lab.textContent = 'Buyout price in';
+    const lab = document.createElement('span'); lab.className = 'pss-buy-label'; lab.textContent = T('buyIn');
     const cur = document.createElement('span'); cur.className = 'pss-buy-cur'; cur.textContent = any ? T('anyCurrency') : (curText || T('unknownCur'));
     main.append(lab, cur);
     const vals = document.createElement('span'); vals.className = 'pss-vals';
@@ -439,7 +452,9 @@
     el.append(coin, main, vals);
     if (s) {
       const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = T('rmBuy');
+      x.tabIndex = 0; x.setAttribute('role', 'button'); x.setAttribute('aria-label', T('rmBuy'));
       x.onclick = (e) => { e.stopPropagation(); removeFilter(s, c); };
+      x.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); removeFilter(s, c); } };
       el.appendChild(x);
     }
     el.title = T('buyTip', any ? T('anyCur') : curText, c.min, c.max);
@@ -589,19 +604,22 @@
   .pss-item.dragover{box-shadow:0 -2px 0 #e0b860}
   .pss-handle{cursor:grab;flex:none;color:#6f5d44;user-select:none;padding-top:2px}
   .pss-main{flex:1;min-width:0}
-  .pss-hd{display:flex;align-items:center;gap:12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
-  .pss-name{flex:1;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;word-break:break-word;cursor:pointer}
+  .pss-hd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
+  .pss-name{flex:1 1 110px;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;overflow-wrap:break-word;word-break:normal;cursor:pointer}
   .pss-name:hover{color:#fff1c8;text-decoration:underline}
   .pss-chips{display:flex;flex-direction:column;gap:3px;margin:6px 0 5px}
-  .pss-chip{display:flex;align-items:center;gap:6px;padding:3px 6px;background:#2a2116;border:1px solid #44352a;border-radius:4px;font-size:12.5px;color:#e2d6bc;line-height:1.3}
+  .pss-chip{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:3px 6px;background:#2a2116;border:1px solid #44352a;border-radius:4px;font-size:12.5px;color:#e2d6bc;line-height:1.3}
   .pss-chip.more{color:#e0b860;border-color:#6b5438;cursor:pointer;justify-content:center;font-size:12px}
-  .pss-lbl{flex:1;min-width:0;word-break:break-word}
+  .pss-lbl{flex:1 1 120px;min-width:0;overflow-wrap:break-word;word-break:normal}
   .pss-tag{flex:none;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#b9a77d;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:0 4px}
-  .pss-vals{flex:none;display:flex;gap:4px}
+  .pss-vals{flex:0 0 auto;margin-left:auto;display:flex;gap:4px}
   .pss-v{font-size:13px;font-weight:700;border-radius:3px;padding:0 6px;border:1px solid;white-space:nowrap}
   .pss-v b{font-size:9px;font-weight:700;letter-spacing:.5px;margin-right:4px;opacity:.85}
   .pss-x{flex:none;width:16px;text-align:center;font-size:11px;color:#d66;cursor:pointer;opacity:0;border-radius:3px}
-  .pss-chip:hover .pss-x{opacity:.85}
+  .pss-chip:hover .pss-x,.pss-buy:hover .pss-x{opacity:.85}
+  .pss-x:focus-visible{opacity:1}
+  #pss :focus-visible{outline:2px solid #e0b860;outline-offset:1px}
+  .pss-v:focus-visible,.pss-name:focus-visible{background:#4a3a1f}
   .pss-x:hover{opacity:1!important;background:#5a2020;color:#fff}
   .pss-v.empty{color:#8f7f64;background:#1b1610;border:1px dashed #5a4a36;font-weight:600}
   .pss-v.empty b{opacity:.7}
@@ -611,7 +629,7 @@
   .pss-v.min{color:#a9dcff;background:#16303f;border-color:#2f6a8c}
   .pss-v.max{color:#ffc88a;background:#40290f;border-color:#8a5a22}
   .pss-v.eq{color:#f4e6b8;background:#3a2f17;border-color:#8c7432}
-  .pss-price{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;text-align:right;cursor:pointer}
+  .pss-price{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;margin-left:auto;text-align:right;cursor:pointer}
   .pss-price.loading{flex-direction:row;align-items:center;gap:6px}
   .pss-bell.on{background:#5a4318;border-color:#e0b860;opacity:1}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
@@ -624,7 +642,7 @@
     background:radial-gradient(circle at 35% 30%,#fff9,var(--coin) 55%,#0006);border:1px solid #0008;box-shadow:0 0 0 2px #0005,0 0 6px var(--coin)}
   .pss-buy-main{display:flex;flex-direction:column;flex:1;min-width:90px;line-height:1.2}
   .pss-buy-label{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:#b9a06a}
-  .pss-buy-cur{font-size:14px;font-weight:700;color:#f4d98a;word-break:break-word}
+  .pss-buy-cur{font-size:14px;font-weight:700;color:#f4d98a;overflow-wrap:break-word;word-break:normal}
   .pss-buy:hover .pss-x{opacity:.85}
   .pss-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 10px 10px}
   .pss-tools .pss-btn{flex:1 1 auto;padding:5px 8px}
@@ -633,12 +651,12 @@
   .pss-impbox .row{display:flex;gap:6px;align-items:center}
   .pss-impbox .err{color:#ff9a8a;font-size:11.5px}
   .pss-folder{margin:12px 0 8px;background:#120e0a;border:1px solid #2e2418;border-radius:7px;overflow:hidden}
-  .pss-fhead{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1a140e;border-bottom:1px solid #2e2418;cursor:pointer;user-select:none}
+  .pss-fhead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:10px 12px;background:#1a140e;border-bottom:1px solid #2e2418;cursor:pointer;user-select:none}
   .pss-fhead:hover{background:#221a12}
   .pss-folder.closed .pss-fhead{border-bottom-color:transparent}
   .pss-caret{color:#9a8662;font-size:12px;width:12px;text-align:center;transition:transform .12s;flex:none}
   .pss-folder.closed .pss-caret{transform:rotate(-90deg)}
-  .pss-fname{flex:1;min-width:0;font-weight:600;font-size:14px;color:#d8c9a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pss-fname{flex:1 1 60px;min-width:0;font-weight:600;font-size:14px;color:#d8c9a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pss-ficon{font-size:14px;flex:none;opacity:.8}
   .pss-fcount{font-size:11px;color:#8a7658;background:#261d13;border-radius:9px;padding:0 7px;min-width:12px;text-align:center}
   .pss-factions{display:flex;gap:4px;align-items:center}
@@ -657,11 +675,11 @@
   .pss-fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s ease}
   .pss-foldin{overflow:hidden;min-height:0}
   .pss-item.collapsed .pss-fold{grid-template-rows:0fr}
-  .pss-fbar{display:flex;align-items:center;gap:9px;margin:7px 0 4px;padding:9px 11px;min-height:22px;background:#2f2314;border:1px solid #6b5438;border-radius:6px;cursor:pointer;user-select:none;color:#f0dcae;font-weight:600;font-size:12.5px;line-height:1.3}
+  .pss-fbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin:7px 0 4px;padding:9px 11px;min-height:22px;background:#2f2314;border:1px solid #6b5438;border-radius:6px;cursor:pointer;user-select:none;color:#f0dcae;font-weight:600;font-size:12.5px;line-height:1.3}
   .pss-fbar:hover,.pss-fbar:focus-visible{background:#3a2b17;border-color:#e0b860;outline:none}
   .pss-fcaret{flex:none;width:14px;text-align:center;color:#e0b860;font-size:13px;transition:transform .12s}
   .pss-item.collapsed .pss-fcaret{transform:rotate(-90deg)}
-  .pss-ftitle{flex:1;min-width:0;word-break:break-word}
+  .pss-ftitle{flex:1 1 100px;min-width:0;overflow-wrap:break-word;word-break:normal}
   .pss-fhint{flex:none;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:#b9a06a;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:1px 6px}
   .pss-vclear{margin-left:5px;font-size:10px;color:#ff9a8a;cursor:pointer;padding:0 2px;border-radius:3px}
   .pss-vclear:hover{background:#5a2020;color:#fff}
@@ -684,7 +702,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '31.0.0').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '31.1.0').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -769,6 +787,8 @@
         const more = document.createElement('div'); more.className = 'pss-chip more';
         more.textContent = expanded.has(s.uid) ? T('showLess') : T('more', rest.length - MAX_CHIPS);
         more.onclick = () => { expanded.has(s.uid) ? expanded.delete(s.uid) : expanded.add(s.uid); render(); };
+        more.tabIndex = 0; more.setAttribute('role', 'button');
+        more.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); more.onclick(); } };
         chipBox.appendChild(more);
       }
       if (!rest.length) chipBox.remove();
@@ -780,6 +800,8 @@
         if (s.alert) { const arr = load(); const t = arr.find(x => x.uid === s.uid); if (t) { delete t.alert; store(arr); } }
         location.href = s.url;
       };
+      nameEl.tabIndex = 0; nameEl.setAttribute('role', 'link');
+      nameEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); nameEl.onclick(); } };
       row.querySelector('[data-a=del]').onclick = () => {
         store(load().filter(x => x.uid !== s.uid)); if (getActive() === s.uid) setActive(''); render();
       };
@@ -915,6 +937,21 @@
 
   root.querySelector('#pss-toggle').onclick = () => {
     applyCollapsed(!root.classList.contains('collapsed'));
+  };
+
+  const resizeEl = root.querySelector('#pss-resize');
+  resizeEl.tabIndex = 0;
+  resizeEl.setAttribute('role', 'separator');
+  resizeEl.setAttribute('aria-orientation', 'vertical');
+  resizeEl.setAttribute('aria-label', T('resize'));
+  resizeEl.title = T('resizeTip');
+  resizeEl.onkeydown = (e) => {
+    const step = e.key === 'ArrowLeft' ? 16 : e.key === 'ArrowRight' ? -16 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const w = Math.min(Math.max(W() + step, 260), 640);
+    document.documentElement.style.setProperty('--pss-w', w + 'px');
+    GM_setValue(WIDTH_KEY, w);
   };
 
   root.querySelector('#pss-resize').onmousedown = (e) => {
@@ -1538,12 +1575,14 @@
       const lb = document.createElement('b'); lb.textContent = ld.active ? T('checking') : T('queued');
       const lt = document.createElement('span'); lt.className = 'pss-sub pss-load-t'; lt.dataset.uid = s.uid; lt.textContent = loadText(s.uid);
       el.title = ld.active ? T('checkingTip') : T('queuedTip');
-      el.onclick = null; el.style.cursor = 'progress';
+      el.onclick = null; el.removeAttribute('tabindex'); el.removeAttribute('role'); el.style.cursor = 'progress';
       el.append(sp, lb, lt);
       return;
     }
     el.title = T('refreshTip');
     el.onclick = () => refreshPrices(true, [s.uid]);
+    el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', T('refreshTip'));
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); refreshPrices(true, [s.uid]); } };
     const pr = s.price;
     const main = document.createElement('b');
     const sub = document.createElement('span'); sub.className = 'pss-sub';
