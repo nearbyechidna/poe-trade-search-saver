@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      32.0.1
+// @version      32.0.2
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -384,7 +384,7 @@
     if (tag) { const b = document.createElement('b'); b.textContent = tag; v.appendChild(b); }
     v.appendChild(document.createTextNode(value));
     if (onEdit) {
-      v.classList.add('edit'); v.title = cls.includes('empty') ? T('notSet') : T('changeVal');
+      v.classList.add('pss-edit'); v.title = cls.includes('pss-empty') ? T('notSet') : T('changeVal');
       v.tabIndex = 0; v.setAttribute('role', 'button');
       v.onclick = (e) => { e.stopPropagation(); onEdit(v); };
       v.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onEdit(v); } };
@@ -401,10 +401,10 @@
     if (ranged || c.o) {
       const vals = document.createElement('span'); vals.className = 'pss-vals';
       const ed = (which) => (node) => startValueEdit(node, s, c, which);
-      if (c.o) vals.appendChild(valEl('eq', '', c.o));
+      if (c.o) vals.appendChild(valEl('pss-eq', '', c.o));
       if (ranged) {
-        vals.appendChild(valEl(hasMin ? 'min' : 'min empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
-        vals.appendChild(valEl(hasMax ? 'max' : 'max empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
+        vals.appendChild(valEl(hasMin ? 'pss-min' : 'pss-min pss-empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
+        vals.appendChild(valEl(hasMax ? 'pss-max' : 'pss-max pss-empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
       }
       el.appendChild(vals);
     }
@@ -454,8 +454,8 @@
     const vals = document.createElement('span'); vals.className = 'pss-vals';
     const hasMin = c.min !== undefined, hasMax = c.max !== undefined;
     const ed = (which) => (node) => startValueEdit(node, s, c, which);
-    vals.appendChild(valEl(hasMin ? 'min' : 'min empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
-    vals.appendChild(valEl(hasMax ? 'max' : 'max empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
+    vals.appendChild(valEl(hasMin ? 'pss-min' : 'pss-min pss-empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
+    vals.appendChild(valEl(hasMax ? 'pss-max' : 'pss-max pss-empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
     el.append(coin, main, vals);
     if (s) {
       const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = T('rmBuy');
@@ -474,7 +474,7 @@
     const curStr = cur === undefined || cur === null ? '' : String(cur);
     const row = node.closest('.pss-item'); if (row) row.draggable = false;
     const tag = node.querySelector('b');
-    node.classList.remove('edit', 'empty'); node.onclick = null;
+    node.classList.remove('pss-edit', 'pss-empty'); node.onclick = null;
     node.textContent = '';
     if (tag) node.appendChild(tag);
     const input = document.createElement('input');
@@ -578,11 +578,11 @@
   html.pss-open body{margin-right:var(--pss-w)!important}
   #pss{position:fixed;top:0;right:0;bottom:0;width:var(--pss-w);z-index:99999;background:#14100c;color:#d8cfc0;
     border-left:1px solid #5a4630;font:13px/1.4 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;box-shadow:-3px 0 14px #000b;box-sizing:border-box}
-  #pss.collapsed{width:36px}
-  #pss.collapsed .pss-hide{display:none!important}
-  #pss.collapsed .pss-head{justify-content:center;padding:10px 0}
+  #pss.pss-collapsed{width:36px}
+  #pss.pss-collapsed .pss-hide{display:none!important}
+  #pss.pss-collapsed .pss-head{justify-content:center;padding:10px 0}
   #pss-resize{position:absolute;left:-3px;top:0;bottom:0;width:6px;cursor:ew-resize}
-  #pss.collapsed #pss-resize{display:none}
+  #pss.pss-collapsed #pss-resize{display:none}
   .pss-head{display:flex;align-items:center;gap:8px;padding:10px;background:#221a12;border-bottom:1px solid #5a4630}
   .pss-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px;color:#e8d3a0;letter-spacing:.3px}
   .pss-ver{font-size:11px;font-weight:600;color:#b9a06a;margin-left:4px;letter-spacing:0}
@@ -590,7 +590,7 @@
   .pss-lang{width:26px;height:18px;padding:0;border:2px solid transparent;border-radius:3px;background:none;cursor:pointer;opacity:.45;filter:grayscale(.55);overflow:hidden;line-height:0;box-sizing:border-box}
   .pss-lang svg{width:100%;height:100%;display:block}
   .pss-lang:hover{opacity:.85}
-  .pss-lang.on{opacity:1;filter:none;border-color:#e0b860;box-shadow:0 0 6px #e0b86088}
+  .pss-lang.pss-on{opacity:1;filter:none;border-color:#e0b860;box-shadow:0 0 6px #e0b86088}
   .pss-count{font-size:11px;color:#8a7658;background:#2e2418;border-radius:10px;padding:1px 8px}
   .pss-btn{background:#33281a;color:#e8dcc4;border:1px solid #5f4a32;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px}
   .pss-btn:hover{background:#4d3b27}
@@ -605,18 +605,18 @@
   .pss-body{flex:1;overflow-y:auto;padding:0 8px 8px}
   .pss-item{display:flex;gap:6px;padding:8px;margin:6px 0;background:#201911;border:1px solid #3a2e21;border-left:3px solid #6b5438;border-radius:4px}
   .pss-item:hover{background:#271f15}
-  .pss-item.active{border-color:#e0b860;border-left-width:5px;background:#33291a;box-shadow:0 0 0 1px #e0b86055,0 0 10px #e0b86033}
-  .pss-item.active .pss-meta{color:#e0b860}
-  .pss-item.active .pss-meta::after{content:'  \u25cf ACTIVE';font-weight:700;letter-spacing:.5px}
-  .pss-item.dragover{box-shadow:0 -2px 0 #e0b860}
+  .pss-item.pss-active{border-color:#e0b860;border-left-width:5px;background:#33291a;box-shadow:0 0 0 1px #e0b86055,0 0 10px #e0b86033}
+  .pss-item.pss-active .pss-meta{color:#e0b860}
+  .pss-item.pss-active .pss-meta::after{content:'  \u25cf ACTIVE';font-weight:700;letter-spacing:.5px}
+  .pss-item.pss-dragover{box-shadow:0 -2px 0 #e0b860}
   .pss-handle{cursor:grab;flex:none;color:#6f5d44;user-select:none;padding-top:2px}
   .pss-main{flex:1;min-width:0}
-  .pss-hd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
-  .pss-name{flex:1 1 110px;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;overflow-wrap:break-word;word-break:normal;cursor:pointer}
+  .pss-hd{display:flex;align-items:center;align-content:flex-start;flex-wrap:wrap;gap:4px 12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
+  .pss-name{flex:1 1 96px;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;overflow-wrap:break-word;word-break:normal;cursor:pointer}
   .pss-name:hover{color:#fff1c8;text-decoration:underline}
   .pss-chips{display:flex;flex-direction:column;gap:3px;margin:6px 0 5px}
   .pss-chip{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:3px 6px;background:#2a2116;border:1px solid #44352a;border-radius:4px;font-size:12.5px;color:#e2d6bc;line-height:1.3}
-  .pss-chip.more{color:#e0b860;border-color:#6b5438;cursor:pointer;justify-content:center;font-size:12px}
+  .pss-chip.pss-more{color:#e0b860;border-color:#6b5438;cursor:pointer;justify-content:center;font-size:12px}
   .pss-lbl{flex:1 1 120px;min-width:0;overflow-wrap:break-word;word-break:normal}
   .pss-tag{flex:none;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#b9a77d;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:0 4px}
   .pss-vals{flex:0 0 auto;margin-left:auto;display:flex;gap:4px}
@@ -628,22 +628,23 @@
   #pss :focus-visible{outline:2px solid #e0b860;outline-offset:1px}
   .pss-v:focus-visible,.pss-name:focus-visible{background:#4a3a1f}
   .pss-x:hover{opacity:1!important;background:#5a2020;color:#fff}
-  .pss-v.empty{color:#8f7f64;background:#1b1610;border:1px dashed #5a4a36;font-weight:600}
-  .pss-v.empty b{opacity:.7}
-  .pss-v.edit{cursor:pointer}
-  .pss-v.edit:hover{filter:brightness(1.3);box-shadow:0 0 0 1px #e0b86077}
+  .pss-v.pss-empty{color:#8f7f64;background:#1b1610;border:1px dashed #5a4a36;font-weight:600}
+  .pss-v.pss-empty b{opacity:.7}
+  .pss-v.pss-edit{cursor:pointer}
+  .pss-v.pss-edit:hover{filter:brightness(1.3);box-shadow:0 0 0 1px #e0b86077}
   .pss-vin{width:56px;font:inherit;font-weight:700;background:#0d0a07;color:#fff;border:1px solid #c8a35a;border-radius:3px;padding:0 3px;outline:none}
-  .pss-v.min{color:#a9dcff;background:#16303f;border-color:#2f6a8c}
-  .pss-v.max{color:#ffc88a;background:#40290f;border-color:#8a5a22}
-  .pss-v.eq{color:#f4e6b8;background:#3a2f17;border-color:#8c7432}
+  .pss-v.pss-min{color:#a9dcff;background:#16303f;border-color:#2f6a8c}
+  .pss-v.pss-max{color:#ffc88a;background:#40290f;border-color:#8a5a22}
+  .pss-v.pss-eq{color:#f4e6b8;background:#3a2f17;border-color:#8c7432}
   .pss-price{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;margin-left:auto;text-align:right;cursor:pointer}
-  .pss-price.loading{flex-direction:row;align-items:center;gap:6px}
-  .pss-bell.on{background:#5a4318;border-color:#e0b860;opacity:1}
+  .pss-price.pss-loading{gap:2px}
+  .pss-ld-row{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .pss-bell.pss-on{background:#5a4318;border-color:#e0b860;opacity:1}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
   .pss-drop:hover{background:#a8352b}
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
   .pss-watch .pss-pct{width:48px;text-align:center}
-  .pss-watch .pss-pct.bad{border-color:#d65a4a}
+  .pss-watch .pss-pct.pss-bad{border-color:#d65a4a}
   .pss-buy{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:6px 0 2px;padding:6px 8px;background:linear-gradient(90deg,#3d2f14,#2a2116);border:1px solid #8c7432;border-left:4px solid #e0b860;border-radius:5px}
   .pss-coin{--coin:#c8a35a;flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#1a140d;
     background:radial-gradient(circle at 35% 30%,#fff9,var(--coin) 55%,#0006);border:1px solid #0008;box-shadow:0 0 0 2px #0005,0 0 6px var(--coin)}
@@ -660,9 +661,9 @@
   .pss-folder{margin:12px 0 8px;background:#120e0a;border:1px solid #2e2418;border-radius:7px;overflow:hidden}
   .pss-fhead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:10px 12px;background:#1a140e;border-bottom:1px solid #2e2418;cursor:pointer;user-select:none}
   .pss-fhead:hover{background:#221a12}
-  .pss-folder.closed .pss-fhead{border-bottom-color:transparent}
+  .pss-folder.pss-closed .pss-fhead{border-bottom-color:transparent}
   .pss-caret{color:#9a8662;font-size:12px;width:12px;text-align:center;transition:transform .12s;flex:none}
-  .pss-folder.closed .pss-caret{transform:rotate(-90deg)}
+  .pss-folder.pss-closed .pss-caret{transform:rotate(-90deg)}
   .pss-fname{flex:1 1 60px;min-width:0;font-weight:600;font-size:14px;color:#d8c9a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pss-ficon{font-size:14px;flex:none;opacity:.8}
   .pss-fcount{font-size:11px;color:#8a7658;background:#261d13;border-radius:9px;padding:0 7px;min-width:12px;text-align:center}
@@ -670,10 +671,10 @@
   .pss-fshare,.pss-purple{background:#4a2f6e;border-color:#9a72d6;color:#f1e6ff}
   .pss-fshare:hover,.pss-purple:hover{background:#5d3b8a}
   .pss-fbody{padding:10px 12px 12px}
-  .pss-folder.closed .pss-fbody{display:none}
+  .pss-folder.pss-closed .pss-fbody{display:none}
   .pss-folder .pss-item{margin:8px 0}
   .pss-fempty{display:none;padding:9px;text-align:center;color:#8a7658;font-size:12px;border:1px dashed #5a4a36;border-radius:4px;margin-top:6px}
-  .pss-folder.empty .pss-fempty{display:block}
+  .pss-folder.pss-emptyfolder .pss-fempty{display:block}
   .pss-ph{opacity:.4;outline:2px dashed #e0b860;outline-offset:-2px}
   .pss-folder.pss-ph .pss-fbody{display:none}
   .pss-ghost{position:fixed;z-index:100001;pointer-events:none;margin:0!important;box-shadow:0 10px 26px #000c;opacity:.96}
@@ -681,18 +682,18 @@
   #pss.pss-dragging,#pss.pss-dragging *{cursor:grabbing!important;user-select:none!important}
   .pss-fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s ease}
   .pss-foldin{overflow:hidden;min-height:0}
-  .pss-item.collapsed .pss-fold{grid-template-rows:0fr}
+  .pss-item.pss-collapsed .pss-fold{grid-template-rows:0fr}
   .pss-fbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin:7px 0 4px;padding:9px 11px;min-height:22px;background:#2f2314;border:1px solid #6b5438;border-radius:6px;cursor:pointer;user-select:none;color:#f0dcae;font-weight:600;font-size:12.5px;line-height:1.3}
   .pss-fbar:hover,.pss-fbar:focus-visible{background:#3a2b17;border-color:#e0b860;outline:none}
   .pss-fcaret{flex:none;width:14px;text-align:center;color:#e0b860;font-size:13px;transition:transform .12s}
-  .pss-item.collapsed .pss-fcaret{transform:rotate(-90deg)}
+  .pss-item.pss-collapsed .pss-fcaret{transform:rotate(-90deg)}
   .pss-ftitle{flex:1 1 100px;min-width:0;overflow-wrap:break-word;word-break:normal}
   .pss-fhint{flex:none;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:#b9a06a;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:1px 6px}
   .pss-vclear{margin-left:5px;font-size:10px;color:#ff9a8a;cursor:pointer;padding:0 2px;border-radius:3px}
   .pss-vclear:hover{background:#5a2020;color:#fff}
   .pss-spin{width:11px;height:11px;border:2px solid #6b5438;border-top-color:#f4d98a;border-radius:50%;animation:pssSpin .8s linear infinite;align-self:center;flex:none}
   @keyframes pssSpin{to{transform:rotate(360deg)}}
-  .pss-price .pss-sub.slow{color:#e8a050}
+  .pss-price .pss-sub.pss-slow{color:#e8a050}
   .pss-price b{color:#f4d98a;font-size:14.5px}
   .pss-price .pss-sub{color:#9a8662;font-size:11px}
   .pss-price .pss-age{color:#c9b78a;font-size:12.5px;font-weight:400}
@@ -709,7 +710,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '32.0.1').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '32.0.2').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -728,7 +729,7 @@
   document.body.appendChild(root);
 
   function applyCollapsed(c) {
-    root.classList.toggle('collapsed', c);
+    root.classList.toggle('pss-collapsed', c);
     document.documentElement.classList.add('pss-open');
     document.documentElement.style.setProperty('--pss-w', c ? '36px' : W() + 'px');
   }
@@ -741,7 +742,7 @@
       const name = s.name || s.title || 'Search';
       const chips = s.chips || [];
       const row = document.createElement('div');
-      row.className = 'pss-item' + (activeId && activeId === s.uid ? ' active' : '');
+      row.className = 'pss-item' + (activeId && activeId === s.uid ? ' pss-active' : '');
       row.dataset.uid = s.uid;
       row.innerHTML = `<span class="pss-handle" title="${T('drag')}">⠿</span>
         <div class="pss-main">
@@ -771,16 +772,16 @@
       if (!rest.length && !buy) bar.remove();   // nothing to expand
       else {
         const paintBar = () => {
-          const c = row.classList.contains('collapsed');
+          const c = row.classList.contains('pss-collapsed');
           bar.querySelector('.pss-ftitle').textContent = c ? filterSummary(rest.length, buy) : (rest.length ? T('nFilters', rest.length) : 'Buyout price') + (rest.length && buy ? ' + buyout' : '');
           bar.querySelector('.pss-fhint').textContent = c ? T('show') : T('hide');
           bar.title = c ? T('barShowTip') : T('barHideTip');
         };
-        if (s.collapsed) row.classList.add('collapsed');
+        if (s.collapsed) row.classList.add('pss-collapsed');
         paintBar();
         const toggleCard = (e) => {
           e.stopPropagation();
-          const c = row.classList.toggle('collapsed');
+          const c = row.classList.toggle('pss-collapsed');
           const arr = load(); const t = arr.find(x => x.uid === s.uid);
           if (t) { if (c) t.collapsed = true; else delete t.collapsed; store(arr); }
           paintBar();
@@ -791,7 +792,7 @@
       const shown = expanded.has(s.uid) ? rest : rest.slice(0, MAX_CHIPS);
       shown.forEach(c => chipBox.appendChild(chipEl(c, s)));
       if (rest.length > MAX_CHIPS) {
-        const more = document.createElement('div'); more.className = 'pss-chip more';
+        const more = document.createElement('div'); more.className = 'pss-chip pss-more';
         more.textContent = expanded.has(s.uid) ? T('showLess') : T('more', rest.length - MAX_CHIPS);
         more.onclick = () => { expanded.has(s.uid) ? expanded.delete(s.uid) : expanded.add(s.uid); render(); };
         more.tabIndex = 0; more.setAttribute('role', 'button');
@@ -813,7 +814,7 @@
         store(load().filter(x => x.uid !== s.uid)); if (getActive() === s.uid) setActive(''); render();
       };
       const bell = row.querySelector('[data-a=bell]');
-      if (s.watch) { bell.classList.add('on'); bell.title = T('bellOn', s.watch.pct); }
+      if (s.watch) { bell.classList.add('pss-on'); bell.title = T('bellOn', s.watch.pct); }
       bell.onclick = () => openWatchPanel(row, s);
       row.querySelector('[data-a=upd]').onclick = () => updateSearch(s, name);
       row.addEventListener('click', (e) => {   // Ctrl+click anywhere on the card = the update button
@@ -828,7 +829,7 @@
 
   function buildFolder(f, kids) {
     const el = document.createElement('div');
-    el.className = 'pss-folder' + (f.open === false ? ' closed' : '');
+    el.className = 'pss-folder' + (f.open === false ? ' pss-closed' : '');
     el.dataset.uid = f.uid;
     el.innerHTML = `<div class="pss-fhead">
         <span class="pss-handle" title="${T('drag')}">\u283f</span>
@@ -848,7 +849,7 @@
     kids.forEach(k => body.insertBefore(buildRow(k), hint));
     el.querySelector('.pss-fhead').onclick = (e) => {
       if (e.target.closest('button,input')) return;
-      const closed = el.classList.toggle('closed');
+      const closed = el.classList.toggle('pss-closed');
       const arr = load(); const t = arr.find(x => x.uid === f.uid);
       if (t) { t.open = !closed; store(arr); }
       updateFolderUi();
@@ -868,12 +869,12 @@
     const fa = root.querySelector('#pss-foldall');
     if (fa) {
       fa.style.display = all.length ? '' : 'none';
-      fa.textContent = all.some(f => !f.classList.contains('closed')) ? T('collapseAll') : T('expandAll'); fa.title = T('foldAllTip');
+      fa.textContent = all.some(f => !f.classList.contains('pss-closed')) ? T('collapseAll') : T('expandAll'); fa.title = T('foldAllTip');
     }
     listEl.querySelectorAll('.pss-folder').forEach(f => {
       const n = f.querySelectorAll(':scope > .pss-fbody > .pss-item').length;
       f.querySelector('.pss-fcount').textContent = n;
-      f.classList.toggle('empty', n === 0);
+      f.classList.toggle('pss-emptyfolder', n === 0);
     });
   }
 
@@ -915,7 +916,7 @@
   function applyLang() {
     root.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
     root.querySelectorAll('[data-tt]').forEach(el => { el.title = T(el.dataset.tt); });
-    root.querySelectorAll('.pss-lang').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    root.querySelectorAll('.pss-lang').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('pss-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     const ib = root.querySelector('#pss-impbox'); if (ib) ib.remove();
     setStatus('');
     render();
@@ -943,7 +944,7 @@
   }
 
   root.querySelector('#pss-toggle').onclick = () => {
-    applyCollapsed(!root.classList.contains('collapsed'));
+    applyCollapsed(!root.classList.contains('pss-collapsed'));
   };
 
   const resizeEl = root.querySelector('#pss-resize');
@@ -975,7 +976,7 @@
   // ---------- Drag and drop (live, like the Firefox tab bar) ----------
   // The dragged card follows the pointer, the original turns into a dashed slot that moves through the list,
   // and everything else slides out of the way, so you see the result before you let go.
-  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-chip.more';
+  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-chip.pss-more';
   let drag = null;
 
   function dragPlace(y) {
@@ -992,7 +993,7 @@
       if (!f) before = byMid(top);
       else {
         const h = f.querySelector('.pss-fhead').getBoundingClientRect();
-        const ratio = (y - h.top) / h.height, closed = f.classList.contains('closed');
+        const ratio = (y - h.top) / h.height, closed = f.classList.contains('pss-closed');
         if (ratio < 0.28) before = f;                                   // just above the folder
         else if (closed && ratio > 0.72) before = top[top.indexOf(f) + 1] || null;   // just below a closed folder
         else {                                                          // inside the folder
@@ -1005,7 +1006,7 @@
         }
       }
     }
-    listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('pss-dropinto', f === into && f.classList.contains('closed')));
+    listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('pss-dropinto', f === into && f.classList.contains('pss-closed')));
     if (el.parentNode === parent && el.nextElementSibling === before) return;
     const leaves = [...listEl.querySelectorAll('.pss-item,.pss-fhead')].filter(n => n !== el && !el.contains(n));
     const first = new Map(leaves.map(n => [n, n.getBoundingClientRect().top]));
@@ -1117,7 +1118,7 @@
     const anyOpen = arr.some(x => x.type === 'folder' && x.open !== false);
     arr.forEach(x => { if (x.type === 'folder') x.open = !anyOpen; });
     store(arr);
-    listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('closed', anyOpen));
+    listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('pss-closed', anyOpen));
     updateFolderUi();
   };
 
@@ -1506,7 +1507,7 @@
     }
     const commit = () => {
       const n = Number(String(input.value).replace(',', '.'));
-      if (!(n > 0 && n <= 100)) { input.classList.add('bad'); input.focus(); return; }
+      if (!(n > 0 && n <= 100)) { input.classList.add('pss-bad'); input.focus(); return; }
       const arr = load(); const t = arr.find(x => x.uid === s.uid);
       if (!t) return;
       const first = !t.watch;
@@ -1556,7 +1557,7 @@
     listEl.querySelectorAll('.pss-load-t').forEach(el => {
       const ld = loading.get(el.dataset.uid); if (!ld) return;
       el.textContent = loadText(el.dataset.uid);
-      el.classList.toggle('slow', ld.active && (Date.now() - ld.start) / 1000 > expectedSec() * 2 + 2);
+      el.classList.toggle('pss-slow', ld.active && (Date.now() - ld.start) / 1000 > expectedSec() * 2 + 2);
     });
   }
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -1576,14 +1577,16 @@
     el.innerHTML = '';
     el.style.cursor = '';
     const ld = loading.get(s.uid);
-    el.classList.toggle('loading', !!ld);
+    el.classList.toggle('pss-loading', !!ld);
     if (ld) {
       const sp = document.createElement('span'); sp.className = 'pss-spin';
       const lb = document.createElement('b'); lb.textContent = ld.active ? T('checking') : T('queued');
       const lt = document.createElement('span'); lt.className = 'pss-sub pss-load-t'; lt.dataset.uid = s.uid; lt.textContent = loadText(s.uid);
+      const row = document.createElement('span'); row.className = 'pss-ld-row';
       el.title = ld.active ? T('checkingTip') : T('queuedTip');
       el.onclick = null; el.removeAttribute('tabindex'); el.removeAttribute('role'); el.style.cursor = 'progress';
-      el.append(sp, lb, lt);
+      row.append(sp, lb);
+      el.append(row, lt);
       return;
     }
     el.title = T('refreshTip');
