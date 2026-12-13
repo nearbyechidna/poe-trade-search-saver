@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      34
+// @version      35
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -76,7 +76,7 @@
       dropTip: (age) => `Price dropped ${age}. Click to dismiss`,
       justNow: 'just now', minAgo: (m) => `${m}m ago`, hAgo: (h) => `${h}h ago`, dAgo: (d) => `${d}d ago`,
       otherTab: 'Another tab is updating prices', upToDate: 'Prices are up to date', updating: (i, n) => `Updating prices ${i}/${n}`, etaLeft: (t) => `~${t} left`,
-      histTip: 'Price history', histTitle: 'Price history \u2014 last 20 checks',
+      activeTitle: 'Active search \u2014 the one open in this tab', histTip: 'Price history', histTitle: 'Price history \u2014 last 20 checks',
       histEmpty: 'No price history yet. Every price check records a point here.',
       histStats: (min, max, cur, n) => `Low ${min} ${cur} · High ${max} ${cur} · ${n} ${plural(n, 'check', 'checks')}`,
       histLast: (age) => `latest ${age}`,
@@ -124,7 +124,7 @@
       dropTip: (age) => `O pre\u00E7o caiu ${age}. Clique para dispensar`,
       justNow: 'agora mesmo', minAgo: (m) => `h\u00E1 ${m} min`, hAgo: (h) => `h\u00E1 ${h} h`, dAgo: (d) => `h\u00E1 ${d} d`,
       otherTab: 'Outra aba est\u00E1 atualizando os pre\u00E7os', upToDate: 'Os pre\u00E7os est\u00E3o atualizados', updating: (i, n) => `Atualizando pre\u00E7os ${i}/${n}`, etaLeft: (t) => `~${t} restantes`,
-      histTip: 'Hist\u00F3rico de pre\u00E7os', histTitle: 'Hist\u00F3rico de pre\u00E7os \u2014 \u00FAltimas 20 verifica\u00E7\u00F5es',
+      activeTitle: 'Busca ativa \u2014 a aberta nesta aba', histTip: 'Hist\u00F3rico de pre\u00E7os', histTitle: 'Hist\u00F3rico de pre\u00E7os \u2014 \u00FAltimas 20 verifica\u00E7\u00F5es',
       histEmpty: 'Sem hist\u00F3rico ainda. Cada verifica\u00E7\u00E3o de pre\u00E7o registra um ponto aqui.',
       histStats: (min, max, cur, n) => `M\u00EDn ${min} ${cur} · M\u00E1x ${max} ${cur} · ${n} ${plural(n, 'verifica\u00E7\u00E3o', 'verifica\u00E7\u00F5es')}`,
       histLast: (age) => `\u00FAltimo ${age}`,
@@ -615,7 +615,7 @@
   .pss-item:hover{background:#271f15}
   .pss-item.pss-active{border-color:#e0b860;border-left-width:5px;background:#33291a;box-shadow:0 0 0 1px #e0b86055,0 0 10px #e0b86033}
   .pss-item.pss-active .pss-meta{color:#e0b860}
-  .pss-item.pss-active .pss-meta::after{content:'  \u25cf ACTIVE';font-weight:700;letter-spacing:.5px}
+  .pss-active-mark{flex:none;font-size:11px;line-height:1;color:#e0b860}
   .pss-item.pss-dragover{box-shadow:0 -2px 0 #e0b860}
   .pss-handle{cursor:grab;flex:none;color:#6f5d44;user-select:none;padding-top:2px}
   .pss-main{flex:1;min-width:0}
@@ -713,18 +713,23 @@
   .pss-price .pss-age{color:#c9b78a;font-size:12.5px;font-weight:400}
   .pss-price:hover b{text-decoration:underline}
   .pss-status{flex:1;align-self:center;font-size:11px;color:#8a7658;text-align:right}
-  .pss-meta{font-size:11px;color:#8a7658;margin:0 0 4px 2px}
-  .pss-actions{display:flex;flex-direction:column;gap:3px}
+  .pss-meta{flex:none;font-size:13px;line-height:1}
+  .pss-mrow{display:flex;align-items:center;flex-wrap:nowrap;gap:2px 6px;margin:0 0 4px 2px}
+  #pss.pss-narrow .pss-mrow{flex-wrap:wrap}
+  .pss-actions{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none}
+  .pss-actions .pss-btn{width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;flex:none}
+  .pss-actions .pss-upd{font-size:18px}
+  .pss-sep{width:1px;align-self:stretch;background:#5a4630;margin:2px 2px;flex:none}
   .pss-upd{font-size:19px;padding:1px 8px 3px;opacity:1;background:#1f4a8a;border-color:#5a9bf0;color:#e3f0ff;font-weight:700}
   .pss-upd:hover{background:#2a5ca8}
-  .pss-del{margin-top:10px;opacity:1;background:#7a1f1f;border-color:#d65a5a;color:#ffdada}
+  .pss-del{margin-left:5px;opacity:1;background:#7a1f1f;border-color:#d65a5a;color:#ffdada}
   .pss-del:hover{background:#9a2828}
   .pss-edit{width:100%;box-sizing:border-box;background:#0d0a07;color:#fff;border:1px solid #c8a35a;border-radius:3px;padding:4px;font:inherit}
   .pss-foot{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid #5a4630}
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '34').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '35').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -742,10 +747,14 @@
 
   document.body.appendChild(root);
 
+  function setWidthPx(w) {
+    document.documentElement.style.setProperty('--pss-w', w + 'px');
+    root.classList.toggle('pss-narrow', w > 36 && w <= 270);
+  }
   function applyCollapsed(c) {
     root.classList.toggle('pss-collapsed', c);
     document.documentElement.classList.add('pss-open');
-    document.documentElement.style.setProperty('--pss-w', c ? '36px' : W() + 'px');
+    setWidthPx(c ? 36 : W());
   }
   applyCollapsed(false); // always expanded on page load
 
@@ -760,20 +769,13 @@
       row.dataset.uid = s.uid;
       row.innerHTML = `<span class="pss-handle" title="${T('drag')}">⠿</span>
         <div class="pss-main">
-          <div class="pss-meta"></div>
+          <div class="pss-mrow"><div class="pss-meta"></div><span class="pss-active-mark" hidden title="${T('activeTitle')}">●</span><div class="pss-actions"><button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button><button class="pss-btn pss-icon" data-a="hist" title="${T('histTip')}" aria-label="${T('histTip')}">📈</button><span class="pss-sep" aria-hidden="true"></span><button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button><button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button><button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button></div></div>
           <div class="pss-hd"><div class="pss-name"></div><div class="pss-price"></div></div>
           <div class="pss-fbar" role="button" tabindex="0"><span class="pss-fcaret">\u25be</span><span class="pss-ftitle"></span><span class="pss-fhint"></span></div>
           <div class="pss-fold"><div class="pss-foldin">
             <div class="pss-buy-slot"></div>
             <div class="pss-chips"></div>
           </div></div>
-        </div>
-        <div class="pss-actions">
-          <button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button>
-          <button class="pss-btn pss-icon" data-a="hist" title="${T('histTip')}" aria-label="${T('histTip')}">📈</button>
-          <button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button>
-          <button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button>
-          <button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button>
         </div>`;
       const nameEl = row.querySelector('.pss-name');
       nameEl.textContent = name; nameEl.title = name;
@@ -815,7 +817,9 @@
         chipBox.appendChild(more);
       }
       if (!rest.length) chipBox.remove();
-      row.querySelector('.pss-meta').textContent = s.league;
+      const metaEl = row.querySelector('.pss-meta');
+      metaEl.textContent = '🏴'; metaEl.title = s.league;
+      row.querySelector('.pss-active-mark').hidden = !(activeId && activeId === s.uid);
       paintPrice(row, s);
 
       nameEl.onclick = () => {
@@ -974,7 +978,7 @@
     if (!step) return;
     e.preventDefault();
     const w = Math.min(Math.max(W() + step, 260), 640);
-    document.documentElement.style.setProperty('--pss-w', w + 'px');
+    setWidthPx(w);
     GM_setValue(WIDTH_KEY, w);
   };
 
@@ -982,7 +986,7 @@
     e.preventDefault();
     const move = (ev) => {
       const w = Math.min(Math.max(window.innerWidth - ev.clientX, 260), 640);
-      document.documentElement.style.setProperty('--pss-w', w + 'px');
+      setWidthPx(w);
       GM_setValue(WIDTH_KEY, w);
     };
     const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
