@@ -1,6 +1,6 @@
 # PoE Trade Search Saver
 
-A Tampermonkey userscript that adds a sidebar to the official Path of Exile trade sites (`pathofexile.com/trade` and `/trade2`) for saving and managing your searches.
+A Tampermonkey userscript that adds a sidebar to the official Path of Exile trade sites (`pathofexile.com/trade`, `/trade2`, and `pathofexile2.com/trade`) for saving and managing your searches.
 
 ## Install
 
@@ -31,6 +31,6 @@ The script updates itself from this repository through Tampermonkey's normal upd
 
 ## Notes
 
-- Price checks and alerts only run while a pathofexile.com trade tab is open.
+- Price checks and alerts only run while a pathofexile.com or pathofexile2.com trade tab is open.
 - Desktop notifications need notification permission for your browser and your operating system.
 - Unofficial fan tool, not affiliated with Grinding Gear Games. Use at your own risk; heavy use of the trade API can get you rate-limited.

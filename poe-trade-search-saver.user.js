@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      31.1.0
+// @version      32.0.0
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
-// @description  Right sidebar to save, rename, reorder and delete pathofexile.com/trade searches (local storage)
+// @description  Right sidebar to save, rename, reorder and delete pathofexile.com/trade and pathofexile2.com/trade searches (local storage)
 // @match        https://www.pathofexile.com/trade/*
 // @match        https://www.pathofexile.com/trade2/*
+// @match        https://pathofexile2.com/trade/*
+// @match        https://www.pathofexile2.com/trade/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_notification
@@ -131,6 +133,11 @@
     if (!m) return null;
     return { game: m[1], poe2: m[2] ? 'poe2/' : '', league: decodeURIComponent(m[3]), id: m[4] };
   }
+  // pathofexile2.com serves PoE2 under /trade/search/poe2/..., pathofexile.com under /trade2/search/poe2/...,
+  // so the "is this PoE2" bit cannot be guessed from the game id alone. Saved before v32 it has to be.
+  const poe2Seg = (s) => (s.poe2 !== undefined ? s.poe2 : (s.game === 'trade2' ? 'poe2/' : ''));
+  const urlBase = (s) => `/${s.game === 'trade2' ? 'trade2' : 'trade'}/search/${poe2Seg(s)}`;
+  const onPoe2Host = () => /(^|\.)pathofexile2\.com$/i.test(location.hostname);
 
   async function decodeRaw(id) {
     if (!id.startsWith('H4sI') || typeof DecompressionStream === 'undefined') return null;
@@ -171,7 +178,7 @@
   const FAIL_COOLDOWN = 10 * 60 * 1000;   // after a failed request, do not retry for 10 min
   const mem = {};
   async function getData(p, kind) {
-    const k = 'poe_saver_data_' + p.game + '_' + kind;
+    const k = 'poe_saver_data_' + p.game + (poe2Seg(p) ? '_poe2' : '') + '_' + kind;
     if (mem[k]) return mem[k];
     let cached = null;
     try { cached = JSON.parse(GM_getValue(k, 'null')); } catch { cached = null; }
@@ -497,13 +504,13 @@
     const raw = await decodeRaw(s.id_search);
     if (raw) return { q: raw.query || raw, raw };
     if (s.qcache) return { q: JSON.parse(JSON.stringify(s.qcache)) };
-    const q = await fetchQuery({ game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search });
+    const q = await fetchQuery({ game: s.game, poe2: poe2Seg(s), league: s.league, id: s.id_search });
     return q ? { q } : null;
   }
 
   // Finds chip c inside saved search s, lets mutate(q, ref) change the query, then saves the search.
   async function mutateSavedFilter(s, c, mutate, okMsg) {
-    const p = { game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search };
+    const p = { game: s.game, poe2: poe2Seg(s), league: s.league, id: s.id_search };
     const src = await readSavedQuery(s);
     if (!src) { alert(T('aReadSaved')); render(); return; }
     const q = src.q;
@@ -525,7 +532,7 @@
       t.url = t.url.split(s.id_search).join(newId);
       t.id_search = newId;
     } else {
-      const base = s.game === 'trade2' ? '/trade2/search/poe2/' : '/trade/search/';
+      const base = urlBase(s);
       t.qcache = q;
       t.url = `${base}${encodeURIComponent(s.league)}?q=${encodeURIComponent(JSON.stringify({ query: q, sort: { price: 'asc' } }))}`;
     }
@@ -702,7 +709,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '31.1.0').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '32.0.0').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -1161,13 +1168,13 @@
   }
   function cleanShared(d) {
     if (!d || typeof d !== 'object') return null;
-    const game = d.g === 'trade2' ? 'trade2' : 'trade';
+    const game = onPoe2Host() ? 'trade' : (d.g === 'trade2' ? 'trade2' : 'trade');
+    const poe2 = d.g === 'trade2' ? 'poe2/' : '';
     const league = cutStr(d.l, 80), id = cutStr(d.i, 6000);
     if (!league || !/^[\w-]+$/.test(id)) return null;
-    const base = game === 'trade2' ? '/trade2/search/poe2/' : '/trade/search/';
-    let url = `${location.origin}${base}${encodeURIComponent(league)}/${id}`;
-    if (typeof d.u === 'string' && d.u.length < 30000 && /^(\/trade2?\/|https:\/\/www\.pathofexile\.com\/trade2?\/)/.test(d.u)) url = d.u.startsWith('/') ? location.origin + d.u : d.u;
-    const out = { name: cutStr(d.n, 120) || 'Search', game, league, id_search: id, url,
+    let url = `${location.origin}${urlBase({ game, poe2 })}${encodeURIComponent(league)}/${id}`;
+    if (typeof d.u === 'string' && d.u.length < 30000 && /^(\/trade2?\/|https:\/\/(?:www\.)?pathofexile(?:2)?\.com\/trade2?\/)/.test(d.u)) url = d.u.startsWith('/') ? location.origin + d.u : d.u;
+    const out = { name: cutStr(d.n, 120) || 'Search', game, poe2, league, id_search: id, url,
       chips: (Array.isArray(d.c) ? d.c.slice(0, 60) : []).map(cleanChip).filter(x => x !== null) };
     if (d.q && typeof d.q === 'object' && !Array.isArray(d.q) && JSON.stringify(d.q).length < 20000) out.qcache = d.q;
     return out;
@@ -1216,7 +1223,7 @@
     if (!name) name = await titleFor(q, p);
     let chips = q ? await chipsFromQuery(q, p) : null;
     if (!chips) chips = readChips();
-    return { id_search: p.id, name, chips, url: location.href, league: p.league, game: p.game };
+    return { id_search: p.id, name, chips, url: location.href, league: p.league, game: p.game, poe2: p.poe2 };
   }
 
   root.querySelector('#pss-add').onclick = async () => {
@@ -1362,7 +1369,7 @@
       group.filters.push({ id, disabled: true, value: def.min ? { min: def.min } : {} });  // start unticked; the user enables what they want
     });
     if (missing.length) alert(T('aSkipped') + '\n' + missing.join('\n'));
-    const base = p.game === 'trade2' ? '/trade2/search/poe2/' : '/trade/search/';
+    const base = urlBase(p);
     location.href = `${base}${encodeURIComponent(p.league)}?q=${encodeURIComponent(JSON.stringify({ query: q, sort: { price: 'asc' } }))}`;
   }
 
@@ -1420,7 +1427,7 @@
     if (!todo.length) return;
     const updates = {};
     for (const s of todo) {
-      const p = { game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search };
+      const p = { game: s.game, poe2: poe2Seg(s), league: s.league, id: s.id_search };
       const q = await decodeEmbedded(s.id_search);
       if (!q) { updates[s.uid] = {}; continue; }
       const name = await titleFor(q, p);
@@ -1446,7 +1453,7 @@
       const raw = await decodeRaw(s.id_search);
       const q = raw ? (raw.query || raw) : s.qcache;
       if (!q) { upd[s.uid] = null; continue; }
-      upd[s.uid] = await chipsFromQuery(q, { game: s.game, poe2: s.game === 'trade2' ? 'poe2/' : '', league: s.league, id: s.id_search });
+      upd[s.uid] = await chipsFromQuery(q, { game: s.game, poe2: poe2Seg(s), league: s.league, id: s.id_search });
     }
     const arr = load();
     arr.forEach(x => { if (x.uid in upd) { x.migP = true; if (upd[x.uid]) x.chips = upd[x.uid]; } });
@@ -1640,7 +1647,7 @@
 
   // Returns {price} on success, {fail:true} when it could not be read. May throw 'limited'.
   async function fetchPrice(s) {
-    const g = s.game, rp = g === 'trade2' ? 'poe2/' : '';
+    const g = s.game, rp = poe2Seg(s);
     const L = encodeURIComponent(s.league);
     let q = await decodeEmbedded(s.id_search), cached = null;
     if (!q && s.qcache) q = s.qcache;
@@ -1661,7 +1668,7 @@
     const t = Date.now();
     if (!sj.result || !sj.result.length) return { price: { none: true, total: 0, t }, cached };
     await sleep(600);
-    const fr = await api(`/api/${g}/fetch/${sj.result[0]}?query=${sj.id}${g === 'trade2' ? '&realm=poe2' : ''}`);
+    const fr = await api(`/api/${g}/fetch/${sj.result[0]}?query=${sj.id}${rp ? '&realm=poe2' : ''}`);
     if (!fr.ok) return { fail: true };
     const fj = await fr.json();
     const pr = fj.result && fj.result[0] && fj.result[0].listing && fj.result[0].listing.price;
