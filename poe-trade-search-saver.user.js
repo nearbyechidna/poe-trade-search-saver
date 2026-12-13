@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      33
+// @version      34
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -75,7 +75,11 @@
       refreshTip: 'Click to refresh this price', notChecked: 'price not checked yet', noListings: 'No listings', listed: (n) => `${n} listed`,
       dropTip: (age) => `Price dropped ${age}. Click to dismiss`,
       justNow: 'just now', minAgo: (m) => `${m}m ago`, hAgo: (h) => `${h}h ago`, dAgo: (d) => `${d}d ago`,
-      otherTab: 'Another tab is updating prices', upToDate: 'Prices are up to date', updating: (i, n) => `Updating prices ${i}/${n}`,
+      otherTab: 'Another tab is updating prices', upToDate: 'Prices are up to date', updating: (i, n) => `Updating prices ${i}/${n}`, etaLeft: (t) => `~${t} left`,
+      histTip: 'Price history', histTitle: 'Price history \u2014 last 20 checks',
+      histEmpty: 'No price history yet. Every price check records a point here.',
+      histStats: (min, max, cur, n) => `Low ${min} ${cur} · High ${max} ${cur} · ${n} ${plural(n, 'check', 'checks')}`,
+      histLast: (age) => `latest ${age}`,
       limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
     },
     pt: {
@@ -119,7 +123,11 @@
       refreshTip: 'Clique para atualizar este pre\u00E7o', notChecked: 'pre\u00E7o ainda n\u00E3o verificado', noListings: 'Sem an\u00FAncios', listed: (n) => `${n} ${plural(n, 'an\u00FAncio', 'an\u00FAncios')}`,
       dropTip: (age) => `O pre\u00E7o caiu ${age}. Clique para dispensar`,
       justNow: 'agora mesmo', minAgo: (m) => `h\u00E1 ${m} min`, hAgo: (h) => `h\u00E1 ${h} h`, dAgo: (d) => `h\u00E1 ${d} d`,
-      otherTab: 'Outra aba est\u00E1 atualizando os pre\u00E7os', upToDate: 'Os pre\u00E7os est\u00E3o atualizados', updating: (i, n) => `Atualizando pre\u00E7os ${i}/${n}`,
+      otherTab: 'Outra aba est\u00E1 atualizando os pre\u00E7os', upToDate: 'Os pre\u00E7os est\u00E3o atualizados', updating: (i, n) => `Atualizando pre\u00E7os ${i}/${n}`, etaLeft: (t) => `~${t} restantes`,
+      histTip: 'Hist\u00F3rico de pre\u00E7os', histTitle: 'Hist\u00F3rico de pre\u00E7os \u2014 \u00FAltimas 20 verifica\u00E7\u00F5es',
+      histEmpty: 'Sem hist\u00F3rico ainda. Cada verifica\u00E7\u00E3o de pre\u00E7o registra um ponto aqui.',
+      histStats: (min, max, cur, n) => `M\u00EDn ${min} ${cur} · M\u00E1x ${max} ${cur} · ${n} ${plural(n, 'verifica\u00E7\u00E3o', 'verifica\u00E7\u00F5es')}`,
+      histLast: (age) => `\u00FAltimo ${age}`,
       limitedRetry: (m) => `Limite de requisi\u00E7\u00F5es, tente em ${m} min`, limitedPaused: (m) => `Limite de requisi\u00E7\u00F5es, pausado por ${m} min`, updFailed: 'Falha ao atualizar os pre\u00E7os'
     }
   };
@@ -537,7 +545,7 @@
       t.url = `${base}${encodeURIComponent(s.league)}?q=${encodeURIComponent(JSON.stringify({ query: q, sort: { price: 'asc' } }))}`;
     }
     t.chips = newChips || t.chips;
-    delete t.price; delete t.priceFail;    // the old price no longer matches the search
+    delete t.price; delete t.priceFail; delete t.hist;    // the old price no longer matches the search
     store(arr); render();
     setStatus(okMsg); setTimeout(() => setStatus(''), 2000);
   }
@@ -645,6 +653,12 @@
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
   .pss-watch .pss-pct{width:48px;text-align:center}
   .pss-watch .pss-pct.pss-bad{border-color:#d65a4a}
+  .pss-histpop{margin:5px 0;padding:8px 10px;background:#1b1610;border:1px solid #6b5438;border-radius:4px}
+  .pss-hist-head{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#f0dcae}
+  .pss-hist-head .pss-hist-x{margin-left:auto}
+  .pss-hist-svg{width:100%;height:64px;display:block;margin-top:6px}
+  .pss-hist-stats{font-size:11.5px;color:#c9b78a;margin-top:4px}
+  .pss-hist-empty{font-size:12px;color:#9a8662;margin-top:2px}
   .pss-buy{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:6px 0 2px;padding:6px 8px;background:linear-gradient(90deg,#3d2f14,#2a2116);border:1px solid #8c7432;border-left:4px solid #e0b860;border-radius:5px}
   .pss-coin{--coin:#c8a35a;flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#1a140d;
     background:radial-gradient(circle at 35% 30%,#fff9,var(--coin) 55%,#0006);border:1px solid #0008;box-shadow:0 0 0 2px #0005,0 0 6px var(--coin)}
@@ -710,7 +724,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '33').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '34').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -756,6 +770,7 @@
         </div>
         <div class="pss-actions">
           <button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button>
+          <button class="pss-btn pss-icon" data-a="hist" title="${T('histTip')}" aria-label="${T('histTip')}">📈</button>
           <button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button>
           <button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button>
           <button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button>
@@ -816,6 +831,7 @@
       const bell = row.querySelector('[data-a=bell]');
       if (s.watch) { bell.classList.add('pss-on'); bell.title = T('bellOn', s.watch.pct); }
       bell.onclick = () => openWatchPanel(row, s);
+      row.querySelector('[data-a=hist]').onclick = () => openHistPanel(row, s);
       row.querySelector('[data-a=upd]').onclick = () => updateSearch(s, name);
       row.addEventListener('click', (e) => {   // Ctrl+click anywhere on the card = the update button
         if (!(e.ctrlKey || e.metaKey) || e.target.closest('button,input,textarea')) return;
@@ -1245,7 +1261,7 @@
     if (!t) return;
     // keep the saved name (it may have been renamed), position and uid
     Object.assign(t, { id_search: cur.id_search, chips: cur.chips, url: cur.url, league: cur.league, game: cur.game, poe2: cur.poe2, updated: Date.now() });
-    delete t.migV2; delete t.price; delete t.alert;   // a different search: old price is not comparable
+    delete t.migV2; delete t.price; delete t.alert; delete t.hist;   // a different search: old price is not comparable
     store(arr); setActive(t.uid); render();
     refreshPrices(true, [t.uid]);
   }
@@ -1548,6 +1564,11 @@
     let a = []; try { a = JSON.parse(GM_getValue(DUR_KEY, '[]')); } catch { a = []; }
     a.push(ms); GM_setValue(DUR_KEY, JSON.stringify(a.slice(-7)));
   }
+  function fmtEta(sec) {
+    sec = Math.max(0, Math.round(sec));
+    const m = Math.floor(sec / 60);
+    return m ? `${m}:${String(sec % 60).padStart(2, '0')}` : `${sec}s`;
+  }
   function loadText(uid) {
     const ld = loading.get(uid); if (!ld) return '';
     const sec = Math.floor((Date.now() - ld.start) / 1000);
@@ -1569,6 +1590,59 @@
     if (m < 60) return T('minAgo', m);
     const h = Math.floor(m / 60);
     return h < 48 ? T('hAgo', h) : T('dAgo', Math.floor(h / 24));
+  }
+
+  // ---------- Price history (last 20 priced checks, drawn as a sparkline) ----------
+  const HIST_KEEP = 40;   // priced points stored per search; the chart shows the last 20
+  function histPoints(s) {
+    let pts = (Array.isArray(s.hist) ? s.hist : []).filter(p => p && typeof p.a === 'number' && p.c);
+    if (!pts.length && s.price && !s.price.none && typeof s.price.amount === 'number')
+      pts = [{ a: s.price.amount, c: s.price.currency, t: s.price.t }];
+    if (!pts.length) return { pts: [], cur: null };
+    const cur = pts[pts.length - 1].c;
+    return { pts: pts.filter(p => p.c === cur).slice(-20), cur };
+  }
+  function openHistPanel(row, s) {
+    const old = row.querySelector('.pss-histpop');
+    if (old) { old.remove(); return; }
+    row.draggable = false;
+    const box = document.createElement('div'); box.className = 'pss-histpop'; box.setAttribute('role', 'dialog');
+    const head = document.createElement('div'); head.className = 'pss-hist-head';
+    const title = document.createElement('span'); title.textContent = T('histTitle');
+    const x = document.createElement('button'); x.className = 'pss-btn pss-icon pss-hist-x'; x.textContent = '\u2715'; x.title = T('cancel'); x.setAttribute('aria-label', T('cancel'));
+    x.onclick = () => box.remove();
+    head.append(title, x);
+    box.appendChild(head);
+    const hp = histPoints(load().find(x => x.uid === s.uid) || s);   // fresh copy: prices land in storage without a re-render
+    if (!hp.pts.length) {
+      const em = document.createElement('div'); em.className = 'pss-hist-empty'; em.textContent = T('histEmpty');
+      box.appendChild(em);
+    } else {
+      const pts = hp.pts;
+      const W = 260, H = 64, PAD = 7;
+      const vals = pts.map(p => p.a);
+      let mn = Math.min(...vals), mx = Math.max(...vals);
+      if (mx <= mn) { const d = Math.max(Math.abs(mx) * 0.05, 1); mn -= d; mx += d; }
+      const xy = pts.map((p, i2) => {
+        const px = pts.length === 1 ? W / 2 : PAD + i2 * (W - 2 * PAD) / (pts.length - 1);
+        const py = H - PAD - (p.a - mn) / (mx - mn) * (H - 2 * PAD);
+        return [px, py];
+      });
+      const line = xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      const area = pts.length > 1 ? `<polygon points="${line} ${W - PAD},${H - PAD} ${PAD},${H - PAD}" fill="#e8c765" opacity="0.14" stroke="none"/>` : '';
+      const dots = xy.map((p, i2) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i2 === xy.length - 1 ? 3.4 : 2}" fill="#f4d98a" stroke="#1b1610" stroke-width="1"/>`).join('');
+      const cu = CUR_SHORT[hp.cur] || hp.cur;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.classList.add('pss-hist-svg');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', T('histStats', Math.min(...vals), Math.max(...vals), cu, pts.length));
+      svg.innerHTML = area + (pts.length > 1 ? `<polyline points="${line}" fill="none" stroke="#e8c765" stroke-width="2"/>` : '') + dots;
+      const stats = document.createElement('div'); stats.className = 'pss-hist-stats';
+      stats.textContent = `${T('histStats', Math.min(...vals), Math.max(...vals), cu, pts.length)} · ${T('histLast', ageText(pts[pts.length - 1].t))}`;
+      box.append(svg, stats);
+    }
+    row.querySelector('.pss-hd').after(box);
+    x.focus();
   }
 
   function paintPrice(row, s) {
@@ -1702,15 +1776,18 @@
 
   async function runPrices(force, only, giveUp) {
     const now = Date.now();
+    const activeId = getActive();   // the search being viewed goes first
     const todo = load()
       .filter(s => s.id_search && (only ? only.includes(s.uid) : (force || (
         (!s.price || now - s.price.t > (s.watch ? WATCH_TTL : PRICE_TTL)) &&
         now - (s.priceFail || 0) > 6 * 3600 * 1000 &&
         (s.watch || document.visibilityState === 'visible')   // a hidden tab only checks watched searches
       ))))
-      .sort((a, b) => (b.watch ? 1 : 0) - (a.watch ? 1 : 0) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
+      .sort((a, b) => ((b.uid === activeId) - (a.uid === activeId)) || (b.watch ? 1 : 0) - (a.watch ? 1 : 0) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
     if (!todo.length) { giveUp(force ? T('upToDate') : ''); if (force) setTimeout(() => setStatus(''), 3000); return; }
     priceRun = true;
+    todo.forEach(x => loading.set(x.uid, { start: Date.now(), active: false }));   // everyone shows as queued up front
+    repaintPrices();
     let i = 0;
     try {
       while (true) {
@@ -1721,7 +1798,10 @@
         }
         if (i >= todo.length) break;
         const s = todo[i++];
-        setStatus(T('updating', i, todo.length));
+        const nm = String(s.name || 'Search');
+        const short = nm.length > 16 ? nm.slice(0, 15) + '\u2026' : nm;
+        const rem = todo.length - i;
+        setStatus(rem > 0 ? `${i}/${todo.length} · ${short} · ${T('etaLeft', fmtEta(rem * (PRICE_GAP / 1000 + expectedSec())))}` : `${i}/${todo.length} · ${short}`);
         loading.set(s.uid, { start: Date.now(), active: true }); repaintPrices();
         const t0 = Date.now();
         let r;
@@ -1732,6 +1812,8 @@
           if (t) {
             const drop = detectDrop(t, t.price, r.price);
             t.price = r.price; delete t.priceFail; if (r.cached) t.qcache = r.cached;
+            if (!r.price.none && typeof r.price.amount === 'number')
+              t.hist = (Array.isArray(t.hist) ? t.hist : []).concat({ a: r.price.amount, c: r.price.currency, t: r.price.t }).slice(-HIST_KEEP);
             if (drop) {
               t.alert = drop;
               notify(T('nDrop') + (t.name || 'Search'),

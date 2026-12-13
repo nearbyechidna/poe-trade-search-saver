@@ -24,7 +24,8 @@ The script updates itself from this repository through Tampermonkey's normal upd
 - Each card shows its filters with **MIN** / **MAX** badges, a buyout price block with the currency, and a heading bar that collapses or expands the filters. Click a badge to change a value, or hover a row and click the red x to remove that filter.
 - Ctrl+click a card to update it with the current search.
 - **Quick insert filters** adds common stat filters (unticked) for armour, rings, amulets, attack weapons and spell weapons.
-- Cheapest price on every card, logged when you save a search and refreshed gently in the background. Click a price to refresh it.
+- Cheapest price on every card, logged when you save a search and refreshed gently in the background (the search you're viewing first; the footer shows what's being checked and how long is left). Click a price to refresh it.
+- Price history: the chart button on a card opens a small popover with a graph of the last 20 recorded prices.
 - Optional price-drop alerts: press the bell on a card and choose the percentage.
 - English and Portuguese (Brazil) interface, switchable with the flags in the header. Game terms such as filter names stay in English.
 - Export and import all your saved searches as a JSON file.
