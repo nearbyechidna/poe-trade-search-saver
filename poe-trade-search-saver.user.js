@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      32.0.0
+// @version      32.0.1
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -167,7 +167,7 @@
     const embedded = await decodeEmbedded(p.id);
     if (embedded) return embedded;
     try {
-      const r = await fetch(`/api/${p.game}/search/${p.poe2}${encodeURIComponent(p.league)}/${p.id}`, { credentials: 'same-origin' });
+      const r = await fetch(`/api/${p.game}/search/${poe2Seg(p)}${encodeURIComponent(p.league)}/${p.id}`, { credentials: 'same-origin' });
       if (!r.ok) return null;
       return (await r.json()).query || null;
     } catch { return null; }
@@ -709,7 +709,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '32.0.0').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '32.0.1').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -1243,7 +1243,7 @@
     const arr = load(); const t = arr.find(x => x.uid === s.uid);
     if (!t) return;
     // keep the saved name (it may have been renamed), position and uid
-    Object.assign(t, { id_search: cur.id_search, chips: cur.chips, url: cur.url, league: cur.league, game: cur.game, updated: Date.now() });
+    Object.assign(t, { id_search: cur.id_search, chips: cur.chips, url: cur.url, league: cur.league, game: cur.game, poe2: cur.poe2, updated: Date.now() });
     delete t.migV2; delete t.price; delete t.alert;   // a different search: old price is not comparable
     store(arr); setActive(t.uid); render();
     refreshPrices(true, [t.uid]);
