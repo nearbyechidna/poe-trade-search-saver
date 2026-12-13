@@ -11,7 +11,7 @@ The README drift noted at v22.0.0 is resolved in v31.0.0: folders + share codes 
 
 ## Shipping = committing to main
 - The install/update URL is the raw file on `main`, so every push to `main` reaches users.
-- Tampermonkey updates only when `@version` in the metadata header increases (semver compare). Bump it in the same commit as any user-visible change. History uses `vX.Y.Z: summary` commit subjects.
+- Tampermonkey updates only when `@version` in the metadata header increases. Versions are a single counting integer (33, 34, 35, ...), not semver; the in-sidebar header shows the same number. Bump it in the same commit as any user-visible change. History uses `vNN: summary` commit subjects.
 - There is no automated test path. Before pushing to `main`, do the manual pass below.
 
 ## Manual verification
