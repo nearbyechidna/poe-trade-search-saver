@@ -7,7 +7,7 @@ Tampermonkey userscript that adds a right sidebar to `pathofexile.com/trade` and
 - `README.md` — user-facing install/feature notes. Update it when behavior or the install link changes.
 
 ## README vs code (re-checked at commit `89ccc21`, script v31.0.0)
-The README drift noted at v22.0.0 is resolved in v31.0.0: folders + share codes (`PSS1.` + gzip), live drag ghost, Ctrl+click to update a card, the buyout price block with currency, and the English / Portuguese (pt-BR) UI with flag switcher all exist. The README's Releases link is still empty — the repo has no tags or releases.
+The README drift noted at v22.0.0 is resolved in v31.0.0: folders + share codes (`PSS1.` + gzip), live drag ghost, Ctrl+click to update a card, the buyout price block with currency, and the English / Portuguese (pt-BR) UI with flag switcher all exist. Releases are cut per shipped version on GitHub (tag `vNN`; v31 exists as tag `Live`, v33 as tag `v33`); the README's Releases link points there. Create new ones with `gh release create vNN --title vNN --notes-file <file> --target main` after pushing.
 
 ## Shipping = committing to main
 - The install/update URL is the raw file on `main`, so every push to `main` reaches users.
