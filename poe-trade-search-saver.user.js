@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      36
+// @version      37
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -79,7 +79,7 @@
       activeTitle: 'Active search \u2014 the one open in this tab', histTip: 'Price history', histTitle: 'Price history \u2014 last 20 checks',
       histEmpty: 'No price history yet. Every price check records a point here.',
       histStats: (min, max, cur, n) => `Low ${min} ${cur} · High ${max} ${cur} · ${n} ${plural(n, 'check', 'checks')}`,
-      histLast: (age) => `latest ${age}`,
+      histLast: (age) => `latest ${age}`, copyItem: 'Copy for PoB',
       limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
     },
     pt: {
@@ -127,7 +127,7 @@
       activeTitle: 'Busca ativa \u2014 a aberta nesta aba', histTip: 'Hist\u00F3rico de pre\u00E7os', histTitle: 'Hist\u00F3rico de pre\u00E7os \u2014 \u00FAltimas 20 verifica\u00E7\u00F5es',
       histEmpty: 'Sem hist\u00F3rico ainda. Cada verifica\u00E7\u00E3o de pre\u00E7o registra um ponto aqui.',
       histStats: (min, max, cur, n) => `M\u00EDn ${min} ${cur} · M\u00E1x ${max} ${cur} · ${n} ${plural(n, 'verifica\u00E7\u00E3o', 'verifica\u00E7\u00F5es')}`,
-      histLast: (age) => `\u00FAltimo ${age}`,
+      histLast: (age) => `\u00FAltimo ${age}`, copyItem: 'Copiar p/ PoB',
       limitedRetry: (m) => `Limite de requisi\u00E7\u00F5es, tente em ${m} min`, limitedPaused: (m) => `Limite de requisi\u00E7\u00F5es, pausado por ${m} min`, updFailed: 'Falha ao atualizar os pre\u00E7os'
     }
   };
@@ -659,6 +659,7 @@
   .pss-bell.pss-on{background:#5a4318;border-color:#e0b860;opacity:1}
   .pss-actions .pss-btn.pss-on{width:auto;padding:0 8px;gap:4px}
   .pss-bell-on{font-size:11px;font-weight:800;letter-spacing:.3px;line-height:1;color:#f4d98a}
+  .pss-copy-btn{margin-top:4px}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
   .pss-drop:hover{background:#a8352b}
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
@@ -740,7 +741,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '36').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '37').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -1713,6 +1714,75 @@
       if (s) paintPrice(row, s);
     });
   }
+
+  // ---------- Copy item (for Path of Building), PoE2 trade results only ----------
+  function cleanModText(el) {
+    let t = (el.innerText || '').trim();
+    if (el.classList.contains('item-mod')) t = t.split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+    else t = t.replace(/\s*\n\s*/g, ' ');
+    if (t) return t;
+    return (el.textContent || '').replace(/\[[^\]]*\]/g, '').replace(/\b[PS]\d+\b/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ').trim();
+  }
+  function poe2ItemText(pop) {
+    const pc = String(pop.className || '');
+    const rarity = /--unique/.test(pc) ? 'Unique' : /--rare/.test(pc) ? 'Rare' : /--magic/.test(pc) ? 'Magic' : 'Normal';
+    const head = [...pop.querySelectorAll('.item-popup__header-line')].map(e => (e.innerText || e.textContent || '').trim()).filter(Boolean);
+    const content = pop.querySelector('.item-popup__content');
+    if (!head.length || !content) return null;
+    const sections = [];
+    let cur = [];
+    const flush = () => { if (cur.length) sections.push(cur); cur = []; };
+    for (const el of content.children) {
+      const cls = String(el.className || '');
+      if (cls.includes('item-popup__separator')) { flush(); continue; }
+      const t = cleanModText(el);
+      if (!t || t.startsWith('~price')) continue;
+      if (cls.includes('item-popup__property--requirements')) {
+        cur.push('Requirements:');
+        t.replace(/^Requires:\s*/, '').split(',').map(x => x.trim()).filter(Boolean).forEach(part => {
+          const lv = part.match(/^Level\s+(.+)$/);
+          const at = part.match(/^(\d+)\s+(Str|Dex|Int)$/);
+          cur.push(lv ? `Level: ${lv[1]}` : at ? `${at[2]}: ${at[1]}` : part);
+        });
+        continue;
+      }
+      cur.push(t);
+    }
+    flush();
+    if (!sections.length) return null;
+    let itemClass = '';
+    if (sections[0].length && !sections[0][0].includes(':')) itemClass = sections[0].shift();
+    const headLines = [...(itemClass ? [`Item Class: ${itemClass}`] : []), `Rarity: ${rarity}`, ...head];
+    return headLines.join('\n') + '\n--------\n' + sections.filter(x => x.length).map(x => x.join('\n')).join('\n--------\n');
+  }
+  function addCopyButtons() {
+    document.querySelectorAll('.resultset > .row').forEach(row => {
+      if (row.querySelector('.pss-copy-btn')) return;
+      const pop = row.querySelector('.item-popup--poe2');
+      const host = row.querySelector('.btns');
+      if (!pop || !host) return;
+      const b = document.createElement('button');
+      b.className = 'btn btn-xs btn-default pss-copy-btn';
+      b.type = 'button';
+      b.textContent = T('copyItem');
+      b.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const txt = poe2ItemText(row.querySelector('.item-popup--poe2') || pop);
+        if (!txt) return;
+        const done = () => { const old = b.textContent; b.textContent = T('copied'); setTimeout(() => { b.textContent = old; }, 1600); };
+        if (typeof GM_setClipboard === 'function') { try { GM_setClipboard(txt, 'text'); done(); return; } catch { /* fall through */ } }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => {});
+      };
+      host.appendChild(b);
+    });
+  }
+  let copyQueued = false;
+  new MutationObserver(() => {
+    if (copyQueued) return;
+    copyQueued = true;
+    requestAnimationFrame(() => { copyQueued = false; addCopyButtons(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  addCopyButtons();
 
   // One API call. Honours the site's rate-limit headers: slows down near the limit, stops on a 429.
   async function api(url, opts) {
