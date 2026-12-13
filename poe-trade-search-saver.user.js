@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      35
+// @version      36
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -35,8 +35,8 @@
   const plural = (n, one, many) => (n === 1 ? one : many);
   const STR = {
     en: {
-      toggle: 'Toggle sidebar', title: 'Saved searches', save: '\u{1F4BE} Save current search',
-      quick: '\u26A1 Quick insert filters into current search', quickTip: 'Add common stat filters for the item in the current search',
+      toggle: 'Toggle sidebar', title: 'Saved searches', save: '\u{1F4BE} Save search', saveTip: 'Save the current search',
+      quick: '\u26A1 Quick insert', quickTip: 'Add common stat filters for the item in the current search',
       newFolder: '\u{1F4C1} New folder', newFolderTip: 'Create an empty folder', newFolderName: 'New folder', sharedFolderName: 'Shared folder', folder: 'Folder',
       impFolder: '\u{1F4E5} Import shared folder', impFolderTip: 'Import a folder that someone shared with you',
       collapseAll: '\u229F Collapse folders', expandAll: '\u229E Expand folders', foldAllTip: 'Collapse or expand all folders',
@@ -46,7 +46,7 @@
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
       resize: 'Resize sidebar', resizeTip: 'Drag, or press the arrow keys, to resize',
       drag: 'Drag to reorder', emptyList: 'No saved searches yet.<br>Run a search and press Save.',
-      bell: 'Notify me when the price drops', bellOn: (p) => `Watching: alert on a ${p}% drop or more (click to change)`,
+      bell: 'Notify me when the price drops', bellOn: (p) => `Watching: alert on a ${p}% drop or more (click to change)`, bellOnShort: 'on',
       upd: 'Update this saved search with the current search (or Ctrl+click the card)', ren: 'Rename', del: 'Delete this saved search',
       show: 'Show', hide: 'Hide', barShowTip: 'Click to show the filters and buyout price', barHideTip: 'Click to hide the filters',
       nFilters: (n) => `${n} ${plural(n, 'filter', 'filters')}`, noFilters: 'No filters', anyCur: 'any currency', anyCurrency: 'Any currency', unknownCur: 'Unknown currency',
@@ -83,8 +83,8 @@
       limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
     },
     pt: {
-      toggle: 'Mostrar/ocultar a barra lateral', title: 'Buscas salvas', save: '\u{1F4BE} Salvar busca atual',
-      quick: '\u26A1 Inserir filtros r\u00E1pidos na busca atual', quickTip: 'Adiciona filtros de atributos comuns para o item da busca atual',
+      toggle: 'Mostrar/ocultar a barra lateral', title: 'Buscas salvas', save: '\u{1F4BE} Salvar busca', saveTip: 'Salvar a busca atual',
+      quick: '\u26A1 Inser\u00E7\u00E3o r\u00E1pida', quickTip: 'Adiciona filtros de atributos comuns para o item da busca atual',
       newFolder: '\u{1F4C1} Nova pasta', newFolderTip: 'Cria uma pasta vazia', newFolderName: 'Nova pasta', sharedFolderName: 'Pasta compartilhada', folder: 'Pasta',
       impFolder: '\u{1F4E5} Importar pasta compartilhada', impFolderTip: 'Importa uma pasta que algu\u00E9m compartilhou com voc\u00EA',
       collapseAll: '\u229F Recolher pastas', expandAll: '\u229E Expandir pastas', foldAllTip: 'Recolher ou expandir todas as pastas',
@@ -94,7 +94,7 @@
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
       resize: 'Redimensionar a barra lateral', resizeTip: 'Arraste, ou use as setas do teclado, para redimensionar',
       drag: 'Arraste para reordenar', emptyList: 'Nenhuma busca salva ainda.<br>Fa\u00E7a uma busca e clique em Salvar.',
-      bell: 'Avisar quando o pre\u00E7o cair', bellOn: (p) => `Monitorando: avisa em quedas de ${p}% ou mais (clique para alterar)`,
+      bell: 'Avisar quando o pre\u00E7o cair', bellOn: (p) => `Monitorando: avisa em quedas de ${p}% ou mais (clique para alterar)`, bellOnShort: 'ligado',
       upd: 'Atualiza esta busca salva com a busca atual (ou Ctrl+clique no card)', ren: 'Renomear', del: 'Excluir esta busca salva',
       show: 'Mostrar', hide: 'Ocultar', barShowTip: 'Clique para mostrar os filtros e o buyout', barHideTip: 'Clique para ocultar os filtros',
       nFilters: (n) => `${n} ${plural(n, 'filtro', 'filtros')}`, noFilters: 'Sem filtros', anyCur: 'qualquer moeda', anyCurrency: 'Qualquer moeda', unknownCur: 'Moeda desconhecida',
@@ -392,7 +392,7 @@
     if (tag) { const b = document.createElement('b'); b.textContent = tag; v.appendChild(b); }
     v.appendChild(document.createTextNode(value));
     if (onEdit) {
-      v.classList.add('pss-edit'); v.title = cls.includes('pss-empty') ? T('notSet') : T('changeVal');
+      v.classList.add('pss-v-edit'); v.title = cls.includes('pss-v-empty') ? T('notSet') : T('changeVal');
       v.tabIndex = 0; v.setAttribute('role', 'button');
       v.onclick = (e) => { e.stopPropagation(); onEdit(v); };
       v.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onEdit(v); } };
@@ -411,8 +411,8 @@
       const ed = (which) => (node) => startValueEdit(node, s, c, which);
       if (c.o) vals.appendChild(valEl('pss-eq', '', c.o));
       if (ranged) {
-        vals.appendChild(valEl(hasMin ? 'pss-min' : 'pss-min pss-empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
-        vals.appendChild(valEl(hasMax ? 'pss-max' : 'pss-max pss-empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
+        vals.appendChild(valEl(hasMin ? 'pss-min' : 'pss-min pss-v-empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
+        vals.appendChild(valEl(hasMax ? 'pss-max' : 'pss-max pss-v-empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
       }
       el.appendChild(vals);
     }
@@ -462,8 +462,8 @@
     const vals = document.createElement('span'); vals.className = 'pss-vals';
     const hasMin = c.min !== undefined, hasMax = c.max !== undefined;
     const ed = (which) => (node) => startValueEdit(node, s, c, which);
-    vals.appendChild(valEl(hasMin ? 'pss-min' : 'pss-min pss-empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
-    vals.appendChild(valEl(hasMax ? 'pss-max' : 'pss-max pss-empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
+    vals.appendChild(valEl(hasMin ? 'pss-min' : 'pss-min pss-v-empty', 'MIN', hasMin ? c.min : '\u2014', s && ed('min')));
+    vals.appendChild(valEl(hasMax ? 'pss-max' : 'pss-max pss-v-empty', 'MAX', hasMax ? c.max : '\u2014', s && ed('max')));
     el.append(coin, main, vals);
     if (s) {
       const x = document.createElement('span'); x.className = 'pss-x'; x.textContent = '\u2715'; x.title = T('rmBuy');
@@ -482,7 +482,7 @@
     const curStr = cur === undefined || cur === null ? '' : String(cur);
     const row = node.closest('.pss-item'); if (row) row.draggable = false;
     const tag = node.querySelector('b');
-    node.classList.remove('pss-edit', 'pss-empty'); node.onclick = null;
+    node.classList.remove('pss-v-edit', 'pss-v-empty'); node.onclick = null;
     node.textContent = '';
     if (tag) node.appendChild(tag);
     const input = document.createElement('input');
@@ -604,13 +604,22 @@
   .pss-btn:hover{background:#4d3b27}
   .pss-icon{padding:2px 6px;line-height:1.2;opacity:.75}
   .pss-icon:hover{opacity:1}
-  .pss-save{margin:10px;padding:9px;font-weight:600;font-size:13px;background:#2f4a29;border-color:#5f8a54}
+  .pss-save-row{display:flex;gap:6px;margin:10px}
+  .pss-save-row .pss-btn{flex:1 1 0;margin:0;padding:8px 6px;font-weight:600;font-size:13px;white-space:nowrap}
+  #pss.pss-narrow .pss-save-row{flex-direction:column}
+  .pss-save{background:#2f4a29;border-color:#5f8a54}
   .pss-save:hover{background:#3c5e34}
-  .pss-quick{margin:0 10px 10px;padding:7px;font-weight:600;font-size:13px;background:#2a3a52;border-color:#4f6f9c}
+  .pss-quick{background:#2a3a52;border-color:#4f6f9c}
   .pss-quick:hover{background:#364b6b}
   .pss-choice{display:flex;gap:6px;margin:0 10px 10px}
   .pss-choice .pss-btn{flex:1;padding:6px}
-  .pss-body{flex:1;overflow-y:auto;padding:0 8px 8px}
+  .pss-body{flex:1;overflow-y:auto;padding:0 8px 8px;scrollbar-width:thin;scrollbar-color:#7a6334 transparent}
+  @supports not (scrollbar-width: thin){
+    .pss-body::-webkit-scrollbar{width:6px}
+    .pss-body::-webkit-scrollbar-track{background:transparent}
+    .pss-body::-webkit-scrollbar-thumb{background:#7a6334;border-radius:3px}
+    .pss-body::-webkit-scrollbar-thumb:hover{background:#c8a35a}
+  }
   .pss-item{display:flex;gap:6px;padding:8px;margin:6px 0;background:#201911;border:1px solid #3a2e21;border-left:3px solid #6b5438;border-radius:4px}
   .pss-item:hover{background:#271f15}
   .pss-item.pss-active{border-color:#e0b860;border-left-width:5px;background:#33291a;box-shadow:0 0 0 1px #e0b86055,0 0 10px #e0b86033}
@@ -627,19 +636,19 @@
   .pss-chip.pss-more{color:#e0b860;border-color:#6b5438;cursor:pointer;justify-content:center;font-size:12px}
   .pss-lbl{flex:1 1 120px;min-width:0;overflow-wrap:break-word;word-break:normal}
   .pss-tag{flex:none;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#b9a77d;background:#1a140d;border:1px solid #4a3b28;border-radius:3px;padding:0 4px}
-  .pss-vals{flex:0 0 auto;margin-left:auto;display:flex;gap:4px}
-  .pss-v{font-size:13px;font-weight:700;border-radius:3px;padding:0 6px;border:1px solid;white-space:nowrap}
-  .pss-v b{font-size:9px;font-weight:700;letter-spacing:.5px;margin-right:4px;opacity:.85}
+  .pss-vals{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:4px}
+  .pss-v{display:inline-flex;align-items:center;align-self:center;gap:4px;font-size:13px;font-weight:700;border-radius:3px;padding:8px 10px;border:1px solid;line-height:1.2;white-space:nowrap}
+  .pss-v b{font-size:9px;font-weight:700;letter-spacing:.5px;opacity:.85}
   .pss-x{flex:none;width:16px;text-align:center;font-size:11px;color:#d66;cursor:pointer;opacity:0;border-radius:3px}
   .pss-chip:hover .pss-x,.pss-buy:hover .pss-x{opacity:.85}
   .pss-x:focus-visible{opacity:1}
   #pss :focus-visible{outline:2px solid #e0b860;outline-offset:1px}
   .pss-v:focus-visible,.pss-name:focus-visible{background:#4a3a1f}
   .pss-x:hover{opacity:1!important;background:#5a2020;color:#fff}
-  .pss-v.pss-empty{color:#8f7f64;background:#1b1610;border:1px dashed #5a4a36;font-weight:600}
-  .pss-v.pss-empty b{opacity:.7}
-  .pss-v.pss-edit{cursor:pointer}
-  .pss-v.pss-edit:hover{filter:brightness(1.3);box-shadow:0 0 0 1px #e0b86077}
+  .pss-v.pss-v-empty{color:#8f7f64;background:#1b1610;border:1px dashed #5a4a36;font-weight:600;opacity:.6}
+  .pss-v.pss-v-empty b{opacity:.9}
+  .pss-v.pss-v-edit{cursor:pointer}
+  .pss-v.pss-v-edit:hover{filter:brightness(1.3);box-shadow:0 0 0 1px #e0b86077}
   .pss-vin{width:56px;font:inherit;font-weight:700;background:#0d0a07;color:#fff;border:1px solid #c8a35a;border-radius:3px;padding:0 3px;outline:none}
   .pss-v.pss-min{color:#a9dcff;background:#16303f;border-color:#2f6a8c}
   .pss-v.pss-max{color:#ffc88a;background:#40290f;border-color:#8a5a22}
@@ -648,6 +657,8 @@
   .pss-price.pss-loading{gap:2px}
   .pss-ld-row{display:flex;align-items:center;gap:6px;white-space:nowrap}
   .pss-bell.pss-on{background:#5a4318;border-color:#e0b860;opacity:1}
+  .pss-actions .pss-btn.pss-on{width:auto;padding:0 8px;gap:4px}
+  .pss-bell-on{font-size:11px;font-weight:800;letter-spacing:.3px;line-height:1;color:#f4d98a}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
   .pss-drop:hover{background:#a8352b}
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
@@ -729,7 +740,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '35').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '36').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -739,8 +750,7 @@
       <span class="pss-count pss-hide" id="pss-count"></span>
       <span class="pss-langs pss-hide"><button class="pss-lang" data-lang="en" data-tt="langEn"><svg viewBox="0 0 60 30" preserveAspectRatio="none"><clipPath id="pssuk"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#pssuk)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></button><button class="pss-lang" data-lang="pt" data-tt="langPt"><svg viewBox="0 0 70 50" preserveAspectRatio="none"><rect width="70" height="50" fill="#009b3a"/><path d="M35 5L65 25L35 45L5 25z" fill="#fedf00"/><circle cx="35" cy="25" r="11" fill="#002776"/><path d="M24.5 22Q35 17.5 45.5 28" stroke="#fff" stroke-width="2.2" fill="none"/></svg></button></span>
     </div>
-    <button class="pss-btn pss-save pss-hide" id="pss-add" data-t="save"></button>
-    <button class="pss-btn pss-quick pss-hide" id="pss-quick" data-tt="quickTip" data-t="quick"></button>
+    <div class="pss-save-row pss-hide"><button class="pss-btn pss-save" id="pss-add" data-t="save" data-tt="saveTip"></button><button class="pss-btn pss-quick" id="pss-quick" data-tt="quickTip" data-t="quick"></button></div>
     <div class="pss-tools pss-hide" id="pss-tools"><button class="pss-btn" id="pss-newfolder" data-tt="newFolderTip" data-t="newFolder"></button><button class="pss-btn pss-purple" id="pss-impfolder" data-tt="impFolderTip" data-t="impFolder"></button><button class="pss-btn" id="pss-foldall" style="display:none"></button></div>
     <div class="pss-body pss-hide" id="pss-list"></div>
     <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><span class="pss-status" id="pss-status"></span></div>`;
@@ -833,7 +843,7 @@
         store(load().filter(x => x.uid !== s.uid)); if (getActive() === s.uid) setActive(''); render();
       };
       const bell = row.querySelector('[data-a=bell]');
-      if (s.watch) { bell.classList.add('pss-on'); bell.title = T('bellOn', s.watch.pct); }
+      if (s.watch) { bell.classList.add('pss-on'); bell.title = T('bellOn', s.watch.pct); const on = document.createElement('span'); on.className = 'pss-bell-on'; on.textContent = T('bellOnShort'); bell.appendChild(on); }
       bell.onclick = () => openWatchPanel(row, s);
       row.querySelector('[data-a=hist]').onclick = () => openHistPanel(row, s);
       row.querySelector('[data-a=upd]').onclick = () => updateSearch(s, name);
@@ -1410,7 +1420,7 @@
         b.onclick = () => applySet(k, q, p, cat, ranged);
         box.appendChild(b);
       });
-      root.querySelector('#pss-quick').after(box);
+      root.querySelector('.pss-save-row').after(box);
       return;
     }
     if (!set) { alert(T('aQuickType')); return; }
