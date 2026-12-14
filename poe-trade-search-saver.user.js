@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      43
+// @version      44
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -720,7 +720,8 @@
   .pss-watch-title{flex:1 1 100%;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#b9a06a}
   .pss-watch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:6px 0}
   .pss-watch-row+.pss-watch-row{border-top:1px solid #3a2e21}
-  .pss-watch-left{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+  .pss-watch-left{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:nowrap}
+  .pss-watch-left label{min-width:0}
   .pss-watch-left .pss-pct{width:48px;text-align:center}
   .pss-switch{position:relative;display:inline-flex;align-items:center;gap:6px;flex:none;cursor:pointer;font-size:11px;font-weight:700;color:#b9a06a;user-select:none}
   .pss-switch input{position:absolute;opacity:0;width:1px;height:1px}
@@ -812,7 +813,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '43').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '44').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -1590,6 +1591,7 @@
   // ---------- Price-drop notifications ----------
   const WATCH_TTL = 15 * 60 * 1000;   // price-drop watched searches are re-checked every 15 minutes
   const DEAL_TTL = 60 * 1000;         // Buy-alert searches are re-checked about once a minute
+  const DEAL_DUE = DEAL_TTL - 5000;   // due slightly early: a check stamps its time when it finishes, so a full 60 s would skip every other tick
 
   function notify(title, text, url, tag, timeout) {
     const onclick = () => { if (url) window.open(url, '_blank'); };
@@ -2166,8 +2168,8 @@
     const activeId = getActive();   // the search being viewed goes first
     const todo = load()
       .filter(s => s.id_search && (only ? only.includes(s.uid) : (force || (
-        (!s.price || now - s.price.t > (s.dealNotify ? DEAL_TTL : s.watch ? WATCH_TTL : PRICE_TTL)) &&
-        now - (s.priceFail || 0) > (s.dealNotify ? DEAL_TTL : 6 * 3600 * 1000) &&
+        (!s.price || now - s.price.t > (s.dealNotify ? DEAL_DUE : s.watch ? WATCH_TTL : PRICE_TTL)) &&
+        now - (s.priceFail || 0) > (s.dealNotify ? DEAL_DUE : 6 * 3600 * 1000) &&
         (s.watch || s.dealNotify || document.visibilityState === 'visible')   // hidden tabs check watched/notification searches
       ))))
       .sort((a, b) => ((b.uid === activeId) - (a.uid === activeId)) || ((b.watch || b.dealNotify ? 1 : 0) - (a.watch || a.dealNotify ? 1 : 0)) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
