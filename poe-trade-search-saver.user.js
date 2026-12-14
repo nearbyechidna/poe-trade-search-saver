@@ -40,11 +40,12 @@
       newFolder: '\u{1F4C1} New folder', newFolderTip: 'Create an empty folder', newFolderName: 'New folder', sharedFolderName: 'Shared folder', folder: 'Folder',
       impFolder: '\u{1F4E5} Import shared folder', impFolderTip: 'Import a folder that someone shared with you',
       collapseAll: '\u229F Collapse folders', expandAll: '\u229E Expand folders', foldAllTip: 'Collapse or expand all folders',
-      exp: '\u2B07', expTip: 'Export all searches as a JSON file',
-      imp: '\u2B06', impTip: 'Import searches from a JSON file',
-      clearAll: '\u{1F5D1}', clearAllTip: 'Clear all saved searches and folders', clearAllLabel: 'Clear all', clearAllConfirm: (n) => `Permanently remove all ${n} saved searches and folders? This cannot be undone.`, clearAllDone: 'All saved searches cleared.',
+      exp: '\u2B07', expTip: 'Export all searches as a JSON file', expLabel: 'Export all searches',
+      imp: '\u2B06', impTip: 'Import searches from a JSON file', impLabel: 'Import all searches',
+      clearAll: '\u{1F5D1}', clearAllTip: 'Clear all saved searches and folders', clearAllLabel: 'Clear all', clearAllConfirm: (n) => `Permanently remove all ${n} saved searches and folders? This cannot be undone.`, clearAllDone: 'All saved searches cleared.', clearAllEmpty: 'There are no saved searches or folders to clear.',
       expLabel: 'Export all searches', impLabel: 'Import all searches',
       dealNotifyEnable: 'Enable Buy alerts', dealNotifyDisable: 'Turn off Buy alerts',
+      dealNotifyCadence: 'Searches with Buy alerts are checked about once a minute while the trade tab is open.',
       prices: '\u21BB Prices', pricesTip: 'Refresh all cheapest prices now',
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
       resize: 'Resize sidebar', resizeTip: 'Drag, or press the arrow keys, to resize',
@@ -94,7 +95,7 @@
       dealNotify: 'Notify when Buy is available', dealNotifyOn: 'Buy availability notifications enabled.', dealNotifyOff: 'Buy availability notifications disabled.',
       dealNotifyDenied: 'Allow browser notifications to use this option.', dealNotifyUnsupported: 'This browser does not support notifications.',
       dealNotifyMarker: 'Buy', dealNotifyOnState: 'Buy-availability notifications on', watchOnState: 'Price-drop notifications on',
-      watchPanelTitle: 'Price-drop notification', watchPanelSet: 'Set alert threshold',
+      watchPanelTitle: 'Price-drop notification', watchPanelSet: 'Set alert threshold', on: 'On', off: 'Off',
       watchEnable: 'Enable price-drop alerts', watchDisable: 'Turn off price-drop alerts',
       dealAvailableTitle: 'Buy offer available',
       dealAvailableText: (name, amount, cur) => `${name}: ${amount} ${cur} can be bought now. Open the saved search and click Buy.`,
@@ -106,12 +107,13 @@
       newFolder: '\u{1F4C1} Nova pasta', newFolderTip: 'Cria uma pasta vazia', newFolderName: 'Nova pasta', sharedFolderName: 'Pasta compartilhada', folder: 'Pasta',
       impFolder: '\u{1F4E5} Importar pasta compartilhada', impFolderTip: 'Importa uma pasta que algu\u00E9m compartilhou com voc\u00EA',
       collapseAll: '\u229F Recolher pastas', expandAll: '\u229E Expandir pastas', foldAllTip: 'Recolher ou expandir todas as pastas',
-      exp: '\u2B07', expTip: 'Exportar todas as buscas como arquivo JSON',
-      imp: '\u2B06', impTip: 'Importar buscas de um arquivo JSON',
+      exp: '\u2B07', expTip: 'Exportar todas as buscas como arquivo JSON', expLabel: 'Exportar todas as buscas',
+      imp: '\u2B06', impTip: 'Importar buscas de um arquivo JSON', impLabel: 'Importar todas as buscas',
       clearAll: '\u{1F5D1}', clearAllTip: 'Limpar todas as buscas e pastas salvas', clearAllConfirm: (n) => `Excluir permanentemente ${n} buscas e pastas salvas? Esta ação não pode ser desfeita.`,
-      clearAllLabel: 'Limpar todas', clearAllDone: 'Todas as buscas salvas foram removidas.',
+      clearAllLabel: 'Limpar todas', clearAllDone: 'Todas as buscas salvas foram removidas.', clearAllEmpty: 'Não há buscas ou pastas salvas para limpar.',
       expLabel: 'Exportar todas as buscas', impLabel: 'Importar todas as buscas',
       dealNotifyEnable: 'Ativar alertas de compra', dealNotifyDisable: 'Desativar alertas de compra',
+      dealNotifyCadence: 'Buscas com alertas de compra são verificadas cerca de uma vez por minuto enquanto a aba de troca estiver aberta.',
       prices: '\u21BB Pre\u00E7os', pricesTip: 'Atualiza agora todos os pre\u00E7os mais baratos',
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
       resize: 'Redimensionar a barra lateral', resizeTip: 'Arraste, ou use as setas do teclado, para redimensionar',
@@ -162,6 +164,7 @@
       dealNotifyDenied: 'Permita notificações no navegador para usar esta opção.', dealNotifyUnsupported: 'Este navegador não oferece suporte a notificações.',
       dealNotifyMarker: 'Compra', dealNotifyOnState: 'Notificações de ofertas disponíveis ativadas', watchOnState: 'Notificações de queda de preço ativadas',
       watchPanelTitle: 'Notificação de queda de preço', watchPanelSet: 'Definir limite do alerta',
+      on: 'Ligado', off: 'Desligado',
       watchEnable: 'Ativar alertas de queda de preço', watchDisable: 'Desativar alertas de queda de preço',
       dealAvailableTitle: 'Oferta disponível para compra',
       dealAvailableText: (name, amount, cur) => `${name}: ${amount} ${cur} pode ser comprado agora. Abra a busca salva e clique em Comprar.`,
@@ -657,14 +660,10 @@
     .pss-body::-webkit-scrollbar-thumb{background:#7a6334;border-radius:3px}
     .pss-body::-webkit-scrollbar-thumb:hover{background:#c8a35a}
   }
-  .pss-item{display:flex;gap:6px;padding:8px;margin:6px 0;background:#201911;border:1px solid #3a2e21;border-left:3px solid #6b5438;border-radius:4px}
+  .pss-item{display:flex;gap:8px;padding:10px;margin:12px 0 20px;background:#201911;border:1px solid #3a2e21;border-left:3px solid #6b5438;border-radius:5px}
   .pss-item:hover{background:#271f15}
   .pss-item.pss-active{border-color:#e0b860;border-left-width:5px;background:#33291a;box-shadow:0 0 0 1px #e0b86055,0 0 10px #e0b86033}
   .pss-item.pss-dragover{box-shadow:0 -2px 0 #e0b860}
-  .pss-handle{cursor:grab;flex:none;width:30px;min-height:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;padding:0;background:#302317;border:1px solid #6b5438;border-radius:5px;color:#d0aa60;font:700 22px/1 inherit;user-select:none;touch-action:none}
-  .pss-handle:hover{background:#49351e;border-color:#c8a35a;color:#ffe0a0}
-  .pss-handle:active{cursor:grabbing;background:#60471f}
-  .pss-handle:focus-visible{outline:2px solid #e0b860;outline-offset:1px}
   .pss-main{flex:1;min-width:0}
   .pss-hd{display:flex;align-items:center;align-content:flex-start;flex-wrap:wrap;gap:4px 12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
   .pss-name{flex:1 1 96px;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;overflow-wrap:break-word;word-break:normal;cursor:pointer}
@@ -719,19 +718,20 @@
   .pss-drop:hover{background:#a8352b}
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
   .pss-watch-title{flex:1 1 100%;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#b9a06a}
-  .pss-watch-drop-row,.pss-watch-buy-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;width:100%;min-width:0}
-  .pss-watch-drop-label{flex:0 1 auto}
-  .pss-watch-drop-row .pss-vin.pss-pct{flex:none}
-  .pss-watch-drop-row .pss-pct{flex:none}
-  .pss-watch-drop-actions{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
-  .pss-watch-drop-actions button{min-width:48px;padding-left:6px;padding-right:6px}
-  .pss-watch-buy-row{border-top:1px solid #3a2e21;padding-top:6px;margin-top:1px}
-  .pss-watch-drop-toggle.pss-on,.pss-watch-buy-toggle.pss-on{background:#5a4318;border-color:#e0b860;color:#f4d98a}
-  .pss-watch-drop-toggle.pss-on:hover,.pss-watch-buy-toggle.pss-on:hover{background:#70551f}
-  .pss-watch-buy-toggle{min-width:116px}
+  .pss-watch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:6px 0}
+  .pss-watch-row+.pss-watch-row{border-top:1px solid #3a2e21}
+  .pss-watch-left{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+  .pss-watch-left .pss-pct{width:48px;text-align:center}
+  .pss-switch{position:relative;display:inline-flex;align-items:center;gap:6px;flex:none;cursor:pointer;font-size:11px;font-weight:700;color:#b9a06a;user-select:none}
+  .pss-switch input{position:absolute;opacity:0;width:1px;height:1px}
+  .pss-switch .pss-track{position:relative;width:34px;height:18px;border-radius:9px;background:#2a2116;border:1px solid #6b5438;transition:background .15s}
+  .pss-switch .pss-track::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8a7658;transition:transform .15s,background .15s}
+  .pss-switch input:checked+.pss-track{background:#5a4318;border-color:#e0b860}
+  .pss-switch input:checked+.pss-track::after{transform:translateX(16px);background:#f4d98a}
+  .pss-switch input:focus-visible+.pss-track{outline:2px solid #e0b860;outline-offset:2px}
+  .pss-switch input:checked~.pss-state{color:#f4d98a}
   .pss-watch .pss-pct{width:48px;text-align:center}
   .pss-watch .pss-pct.pss-bad{border-color:#d65a4a}
-  .pss-watch-buy-toggle.pss-on{background:#5a4318;border-color:#e0b860;color:#f4d98a}
   .pss-histpop{margin:5px 0;padding:8px 10px;background:#1b1610;border:1px solid #6b5438;border-radius:4px}
   .pss-hist-head{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#f0dcae}
   .pss-hist-head .pss-hist-x{margin-left:auto}
@@ -745,14 +745,15 @@
   .pss-buy-label{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:#b9a06a}
   .pss-buy-cur{font-size:14px;font-weight:700;color:#f4d98a;overflow-wrap:break-word;word-break:normal}
   .pss-buy:hover .pss-x{opacity:.85}
-  .pss-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 10px 10px}
+  .pss-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 10px 18px}
   .pss-tools .pss-btn{flex:1 1 auto;padding:5px 8px}
   .pss-impbox{margin:0 10px 10px;display:flex;flex-direction:column;gap:6px;padding:8px;background:#1b1610;border:1px solid #6b5438;border-radius:4px}
   .pss-impbox textarea{width:100%;box-sizing:border-box;height:64px;resize:vertical;background:#0d0a07;color:#e8dcc4;border:1px solid #5f4a32;border-radius:3px;font:11px/1.3 monospace;padding:4px}
   .pss-impbox .row{display:flex;gap:6px;align-items:center}
   .pss-impbox .err{color:#ff9a8a;font-size:11.5px}
-  .pss-folder{margin:12px 0 8px;background:#120e0a;border:1px solid #2e2418;border-radius:7px;overflow:hidden}
-  .pss-fhead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:10px 12px;background:#1a140e;border-bottom:1px solid #2e2418;cursor:pointer;user-select:none}
+  .pss-folder{margin:34px 0 28px;background:#120e0a;border:1px solid #050302;border-radius:7px;overflow:hidden}
+  .pss-item+.pss-folder,.pss-folder+.pss-item,.pss-folder+.pss-folder{margin-top:42px}
+  .pss-fhead{display:flex;align-items:center;flex-wrap:wrap;gap:9px 11px;padding:14px 15px;background:#1a140e;border-bottom:1px solid #050302;cursor:pointer;user-select:none}
   .pss-fhead:hover{background:#221a12}
   .pss-folder.pss-closed .pss-fhead{border-bottom-color:transparent}
   .pss-caret{color:#9a8662;font-size:12px;width:12px;text-align:center;transition:transform .12s;flex:none}
@@ -765,7 +766,7 @@
   .pss-fshare:hover,.pss-purple:hover{background:#5d3b8a}
   .pss-fbody{padding:10px 12px 12px}
   .pss-folder.pss-closed .pss-fbody{display:none}
-  .pss-folder .pss-item{margin:8px 0}
+  .pss-folder .pss-item{margin:14px 0 20px}
   .pss-fempty{display:none;padding:9px;text-align:center;color:#8a7658;font-size:12px;border:1px dashed #5a4a36;border-radius:4px;margin-top:6px}
   .pss-folder.pss-emptyfolder .pss-fempty{display:block}
   .pss-ph{opacity:.4;outline:2px dashed #e0b860;outline-offset:-2px}
@@ -804,7 +805,10 @@
   .pss-del{margin-left:5px;opacity:1;background:#7a1f1f;border-color:#d65a5a;color:#ffdada}
   .pss-del:hover{background:#9a2828}
   .pss-edit{width:100%;box-sizing:border-box;background:#0d0a07;color:#fff;border:1px solid #c8a35a;border-radius:3px;padding:4px;font:inherit}
-  .pss-foot{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid #5a4630}
+  .pss-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px;border-top:1px solid #5a4630}
+  #pss .pss-foot>.pss-btn{min-height:32px;padding:5px 10px}
+  #pss .pss-foot>#pss-exp,#pss .pss-foot>#pss-imp{width:36px;height:32px;padding:3px;font-size:17px}
+  .pss-foot .pss-status{margin-left:auto}
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
@@ -821,7 +825,7 @@
     <div class="pss-save-row pss-hide"><button class="pss-btn pss-save" id="pss-add" data-t="save" data-tt="saveTip"></button><button class="pss-btn pss-quick" id="pss-quick" data-tt="quickTip" data-t="quick"></button></div>
     <div class="pss-tools pss-hide" id="pss-tools"><button class="pss-btn" id="pss-newfolder" data-tt="newFolderTip" data-t="newFolder"></button><button class="pss-btn pss-purple" id="pss-impfolder" data-tt="impFolderTip" data-t="impFolder"></button><button class="pss-btn" id="pss-foldall" style="display:none"></button></div>
     <div class="pss-body pss-hide" id="pss-list"></div>
-    <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><button class="pss-btn pss-clear-all" id="pss-clear-all" data-tt="clearAll" data-t="clearAll"></button><span class="pss-status" id="pss-status"></span></div>`;
+    <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp" data-tl="expLabel"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp" data-tl="impLabel"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><button class="pss-btn pss-clear-all" id="pss-clear-all" data-tt="clearAllTip" data-t="clearAll" data-tl="clearAllLabel"></button><span class="pss-status" id="pss-status"></span></div>`;
 
   document.body.appendChild(root);
   const toastEl = document.createElement('div'); toastEl.className = 'pss-toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite'); root.appendChild(toastEl);
@@ -853,8 +857,7 @@
       const row = document.createElement('div');
       row.className = 'pss-item' + (activeId && activeId === s.uid ? ' pss-active' : '');
       row.dataset.uid = s.uid;
-      row.innerHTML = `<button type="button" class="pss-handle" title="${T('drag')}" aria-label="${T('drag')}" draggable="false">⠿</button>
-        <div class="pss-main">
+      row.innerHTML = `<div class="pss-main">
           <div class="pss-mrow"><div class="pss-actions"><button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button><button class="pss-btn pss-icon" data-a="hist" title="${T('histTip')}" aria-label="${T('histTip')}">📈</button><span class="pss-sep" aria-hidden="true"></span><button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button><button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button><button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button></div></div>
           <div class="pss-hd"><div class="pss-name"></div><div class="pss-price"></div></div>
           <div class="pss-fbar" role="button" tabindex="0"><span class="pss-fcaret">\u25be</span><span class="pss-ftitle"></span><span class="pss-fhint"></span></div>
@@ -955,7 +958,6 @@
     el.className = 'pss-folder' + (f.open === false ? ' pss-closed' : '');
     el.dataset.uid = f.uid;
     el.innerHTML = `<div class="pss-fhead">
-        <span class="pss-handle" title="${T('drag')}">\u283f</span>
         <span class="pss-caret">\u25be</span>
         <span class="pss-ficon">\ud83d\udcc1</span>
         <span class="pss-fname"></span>
@@ -1039,6 +1041,7 @@
   function applyLang() {
     root.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
     root.querySelectorAll('[data-tt]').forEach(el => { el.title = T(el.dataset.tt); });
+    root.querySelectorAll('[data-tl]').forEach(el => { el.setAttribute('aria-label', T(el.dataset.tl)); });
     root.querySelectorAll('.pss-lang').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('pss-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     const ib = root.querySelector('#pss-impbox'); if (ib) ib.remove();
     setStatus('');
@@ -1585,7 +1588,8 @@
   }
 
   // ---------- Price-drop notifications ----------
-  const WATCH_TTL = 15 * 60 * 1000;   // watched searches are re-checked every 15 minutes
+  const WATCH_TTL = 15 * 60 * 1000;   // price-drop watched searches are re-checked every 15 minutes
+  const DEAL_TTL = 60 * 1000;         // Buy-alert searches are re-checked about once a minute
 
   function notify(title, text, url, tag, timeout) {
     const onclick = () => { if (url) window.open(url, '_blank'); };
@@ -1657,46 +1661,55 @@
     const box = document.createElement('div'); box.className = 'pss-watch';
     const mkBtn = (txt) => { const b = document.createElement('button'); b.className = 'pss-btn'; b.textContent = txt; return b; };
     const title = document.createElement('span'); title.className = 'pss-watch-title'; title.textContent = T('watchPanelTitle');
-    const dropRow = document.createElement('div'); dropRow.className = 'pss-watch-drop-row';
-    const label = document.createElement('label'); label.className = 'pss-watch-drop-label'; label.textContent = T('watchLabel');
+    const dropRow = document.createElement('div'); dropRow.className = 'pss-watch-row';
+    const dropLeft = document.createElement('div'); dropLeft.className = 'pss-watch-left';
+    const label = document.createElement('label'); label.textContent = T('watchLabel');
     const input = document.createElement('input'); input.className = 'pss-vin pss-pct'; input.value = s.watch ? s.watch.pct : 50;
     input.setAttribute('inputmode', 'decimal');
     input.id = 'pss-watch-pct-' + s.uid;
     label.htmlFor = input.id;
     const pctSign = document.createElement('span'); pctSign.textContent = '%';
-    const dropToggle = mkBtn(s.watch ? T('watchDisable') : T('watchEnable'));
-    dropToggle.classList.add('pss-watch-drop-toggle'); dropToggle.classList.toggle('pss-on', !!s.watch);
-    dropToggle.classList.toggle('pss-on', !!s.watch);
-    dropToggle.setAttribute('aria-pressed', s.watch ? 'true' : 'false');
-    dropToggle.setAttribute('aria-label', s.watch ? T('watchDisable') : T('watchEnable'));
-    dropToggle.onclick = () => {
+    dropLeft.append(label, input, pctSign);
+    const dropSwitch = document.createElement('label'); dropSwitch.className = 'pss-switch';
+    const dropBox = document.createElement('input'); dropBox.type = 'checkbox'; dropBox.checked = !!s.watch;
+    dropBox.setAttribute('aria-label', T('watchLabel'));
+    const dropTrack = document.createElement('span'); dropTrack.className = 'pss-track';
+    const dropState = document.createElement('span'); dropState.className = 'pss-state'; dropState.textContent = s.watch ? T('on') : T('off');
+    dropSwitch.append(dropBox, dropTrack, dropState);
+    dropRow.append(dropLeft, dropSwitch);
+    box.append(title, dropRow);
+    const dropToggle = dropBox;
+    dropBox.onchange = () => {
       const n = Number(String(input.value).replace(',', '.'));
-      if (!s.watch && !(n > 0 && n <= 100)) { input.classList.add('pss-bad'); input.focus(); return; }
+      if (dropBox.checked && !(n > 0 && n <= 100)) { dropBox.checked = false; input.classList.add('pss-bad'); input.focus(); return; }
       const arr = load(), t = arr.find(x => x.uid === s.uid);
       if (!t) return;
-      if (t.watch) { delete t.watch; delete t.alert; }
-      else t.watch = { pct: n };
+      const turningOn = dropBox.checked;
+      if (turningOn) t.watch = { pct: n }; else { delete t.watch; delete t.alert; }
       store(arr); render();
-      if (!s.watch) {
+      if (turningOn) {
         if (typeof GM_notification !== 'function' && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
         notify(T('nWatchOn'), T('nWatchText', t.name || 'Search', n), null, 'pss-on-' + t.uid, 5000);
         if (!t.price) refreshPrices(true, [t.uid]);
       }
     };
-    dropRow.append(label, input, pctSign, dropToggle);
-    box.append(title, dropRow);
     if (poe2Seg(s)) {
-      const buyRow = document.createElement('div'); buyRow.className = 'pss-watch-buy-row';
-      const buyToggle = mkBtn(s.dealNotify ? T('dealNotifyDisable') : T('dealNotifyEnable'));
-      buyToggle.classList.add('pss-watch-buy-toggle'); buyToggle.classList.toggle('pss-on', !!s.dealNotify);
-      buyToggle.setAttribute('aria-pressed', s.dealNotify ? 'true' : 'false');
-      buyToggle.setAttribute('aria-label', s.dealNotify ? T('dealNotifyDisable') : T('dealNotifyEnable'));
-      buyToggle.onclick = () => setDealNotify(s.uid, { checked: !s.dealNotify, closest: () => row });
-      buyRow.appendChild(buyToggle);
+      const buyRow = document.createElement('div'); buyRow.className = 'pss-watch-row';
+      const buyLeft = document.createElement('div'); buyLeft.className = 'pss-watch-left';
+      const buyLabel = document.createElement('label'); buyLabel.textContent = T('dealNotify');
+      buyLeft.append(buyLabel);
+      const buySwitch = document.createElement('label'); buySwitch.className = 'pss-switch';
+      const buyBox = document.createElement('input'); buyBox.type = 'checkbox'; buyBox.checked = !!s.dealNotify;
+      buyBox.setAttribute('aria-label', T('dealNotify'));
+      const buyTrack = document.createElement('span'); buyTrack.className = 'pss-track';
+      const buyState = document.createElement('span'); buyState.className = 'pss-state'; buyState.textContent = s.dealNotify ? T('on') : T('off');
+      buySwitch.append(buyBox, buyTrack, buyState);
+      buyBox.onchange = () => setDealNotify(s.uid, buyBox);
+      buyRow.append(buyLeft, buySwitch);
       box.appendChild(buyRow);
     }
     input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') dropToggle.click(); if (e.key === 'Escape') render(); };
-    row.querySelector('.pss-hd').after(box);
+    row.querySelector('.pss-mrow').after(box);
     if (focusInput) { input.focus(); input.select(); }
   }
 
@@ -2153,8 +2166,8 @@
     const activeId = getActive();   // the search being viewed goes first
     const todo = load()
       .filter(s => s.id_search && (only ? only.includes(s.uid) : (force || (
-        (!s.price || now - s.price.t > (s.watch || s.dealNotify ? WATCH_TTL : PRICE_TTL)) &&
-        now - (s.priceFail || 0) > (s.dealNotify ? WATCH_TTL : 6 * 3600 * 1000) &&
+        (!s.price || now - s.price.t > (s.dealNotify ? DEAL_TTL : s.watch ? WATCH_TTL : PRICE_TTL)) &&
+        now - (s.priceFail || 0) > (s.dealNotify ? DEAL_TTL : 6 * 3600 * 1000) &&
         (s.watch || s.dealNotify || document.visibilityState === 'visible')   // hidden tabs check watched/notification searches
       ))))
       .sort((a, b) => ((b.uid === activeId) - (a.uid === activeId)) || ((b.watch || b.dealNotify ? 1 : 0) - (a.watch || a.dealNotify ? 1 : 0)) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
@@ -2217,8 +2230,16 @@
   }
 
   root.querySelector('#pss-prices').onclick = () => refreshPrices(true);
+  root.querySelector('#pss-clear-all').onclick = () => {
+    const list = load();
+    if (!list.length) { showToast(T('clearAllEmpty')); return; }
+    if (!confirm(T('clearAllConfirm', list.filter(x => x.type !== 'folder').length))) return;
+    store([]); setActive(''); render();
+    showToast(T('clearAllDone'));
+  };
   setTimeout(() => refreshPrices(false), 4000);
   setInterval(() => refreshPrices(false), PRICE_CHECK_EVERY);
+  setInterval(() => { if (load().some(x => x.dealNotify && x.id_search)) refreshPrices(false); }, DEAL_TTL);
   setInterval(repaintPrices, 60000);
   setInterval(tickLoading, 250);
 
