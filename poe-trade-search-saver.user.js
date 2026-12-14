@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      44
+// @version      45
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -813,7 +813,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '44').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '45').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -1135,6 +1135,7 @@
     }
     listEl.querySelectorAll('.pss-folder').forEach(f => f.classList.toggle('pss-dropinto', f === into && f.classList.contains('pss-closed')));
     if (el.parentNode === parent && el.nextElementSibling === before) return;
+    if (before && before.parentNode !== parent) before = null;   // target detached by a blur-triggered render() mid-drag
     const leaves = [...listEl.querySelectorAll('.pss-item,.pss-fhead')].filter(n => n !== el && !el.contains(n));
     const first = new Map(leaves.map(n => [n, n.getBoundingClientRect().top]));
     parent.insertBefore(el, before);
@@ -1178,7 +1179,7 @@
     listEl.querySelectorAll('.pss-dropinto').forEach(f => f.classList.remove('pss-dropinto'));
     d.el.classList.remove('pss-ph');
     if (!commit || !d.el.isConnected) {
-      if (d.el.isConnected) { d.parent.insertBefore(d.el, d.next); updateFolderUi(); }
+      if (d.el.isConnected) { if (d.next && d.next.parentNode === d.parent) d.parent.insertBefore(d.el, d.next); else d.parent.appendChild(d.el); updateFolderUi(); }
       return;
     }
     // rebuild the stored order from what is on screen: folders, then the searches inside each folder
@@ -1203,6 +1204,7 @@
   listEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || drag) return;
     if (e.target.closest(NO_DRAG)) return;
+    if (listEl.querySelector('input.pss-edit')) return;   // inline editor open: its blur saves + re-renders, so let this press finish that first
     const head = e.target.closest('.pss-fhead');
     const el = head ? head.parentElement : e.target.closest('.pss-item');
     if (!el) return;
@@ -1689,6 +1691,8 @@
       const turningOn = dropBox.checked;
       if (turningOn) t.watch = { pct: n }; else { delete t.watch; delete t.alert; }
       store(arr); render();
+      const liveRow = listEl.querySelector('.pss-item[data-uid="' + t.uid + '"]');
+      if (liveRow) openWatchPanel(liveRow, t, false, false);
       if (turningOn) {
         if (typeof GM_notification !== 'function' && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
         notify(T('nWatchOn'), T('nWatchText', t.name || 'Search', n), null, 'pss-on-' + t.uid, 5000);
