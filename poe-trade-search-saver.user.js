@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      42
+// @version      43
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -40,8 +40,11 @@
       newFolder: '\u{1F4C1} New folder', newFolderTip: 'Create an empty folder', newFolderName: 'New folder', sharedFolderName: 'Shared folder', folder: 'Folder',
       impFolder: '\u{1F4E5} Import shared folder', impFolderTip: 'Import a folder that someone shared with you',
       collapseAll: '\u229F Collapse folders', expandAll: '\u229E Expand folders', foldAllTip: 'Collapse or expand all folders',
-      exp: '\u2B07 Export all searches', expTip: 'Download ALL saved searches and folders as one JSON file',
-      imp: '\u2B06 Import all searches', impTip: 'Add ALL saved searches from a JSON file you exported earlier',
+      exp: '\u2B07', expTip: 'Export all searches as a JSON file',
+      imp: '\u2B06', impTip: 'Import searches from a JSON file',
+      clearAll: '\u{1F5D1}', clearAllTip: 'Clear all saved searches and folders', clearAllLabel: 'Clear all', clearAllConfirm: (n) => `Permanently remove all ${n} saved searches and folders? This cannot be undone.`, clearAllDone: 'All saved searches cleared.',
+      expLabel: 'Export all searches', impLabel: 'Import all searches',
+      dealNotifyEnable: 'Enable Buy alerts', dealNotifyDisable: 'Turn off Buy alerts',
       prices: '\u21BB Prices', pricesTip: 'Refresh all cheapest prices now',
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
       resize: 'Resize sidebar', resizeTip: 'Drag, or press the arrow keys, to resize',
@@ -67,7 +70,7 @@
       aRunFirstQuick: 'Run a search first so the page has a search URL, then use quick insert.', aReadCurrent: 'Could not read the current search.',
       aQuickType: 'Quick insert does not recognise this item type (armour, rings, amulets and weapons are covered).',
       impFailed: 'Import failed: ', badFormat: 'bad format',
-      watchLabel: 'Alert when price drops by', watchSave: 'Save', watchOff: 'Turn off',
+      watchLabel: 'Alert when price drops by', watchSave: 'Save', watchOff: 'Turn off', watchEnable: 'Enable', watchDisable: 'Turn off',
       nWatchOn: 'Price watch on', nWatchText: (name, p) => `${name}: alert on a ${p}% drop or more`, nDrop: 'Price drop: ',
       nDropText: (f, t, c, p, total) => `${f} \u2192 ${t} ${c} (\u2212${p}%)${total != null ? ', ' + total + ' listed' : ''}`,
       checking: 'Checking\u2026', queued: 'Queued\u2026', inQueue: (s) => `${s}s in queue`,
@@ -89,7 +92,6 @@
       buyExpired: 'Offer token expired. Refreshing price; click Buy again to recheck.',
       buyFailed: 'Could not complete the trade action. Refresh the price and try again.',
       dealNotify: 'Notify when Buy is available', dealNotifyOn: 'Buy availability notifications enabled.', dealNotifyOff: 'Buy availability notifications disabled.',
-      dealNotifyEnable: 'Enable Buy alerts', dealNotifyDisable: 'Turn off Buy alerts',
       dealNotifyDenied: 'Allow browser notifications to use this option.', dealNotifyUnsupported: 'This browser does not support notifications.',
       dealNotifyMarker: 'Buy', dealNotifyOnState: 'Buy-availability notifications on', watchOnState: 'Price-drop notifications on',
       watchPanelTitle: 'Price-drop notification', watchPanelSet: 'Set alert threshold',
@@ -104,8 +106,12 @@
       newFolder: '\u{1F4C1} Nova pasta', newFolderTip: 'Cria uma pasta vazia', newFolderName: 'Nova pasta', sharedFolderName: 'Pasta compartilhada', folder: 'Pasta',
       impFolder: '\u{1F4E5} Importar pasta compartilhada', impFolderTip: 'Importa uma pasta que algu\u00E9m compartilhou com voc\u00EA',
       collapseAll: '\u229F Recolher pastas', expandAll: '\u229E Expandir pastas', foldAllTip: 'Recolher ou expandir todas as pastas',
-      exp: '\u2B07 Exportar todas as buscas', expTip: 'Baixa TODAS as buscas salvas e pastas em um \u00FAnico arquivo JSON',
-      imp: '\u2B06 Importar todas as buscas', impTip: 'Adiciona TODAS as buscas salvas de um arquivo JSON exportado antes',
+      exp: '\u2B07', expTip: 'Exportar todas as buscas como arquivo JSON',
+      imp: '\u2B06', impTip: 'Importar buscas de um arquivo JSON',
+      clearAll: '\u{1F5D1}', clearAllTip: 'Limpar todas as buscas e pastas salvas', clearAllConfirm: (n) => `Excluir permanentemente ${n} buscas e pastas salvas? Esta ação não pode ser desfeita.`,
+      clearAllLabel: 'Limpar todas', clearAllDone: 'Todas as buscas salvas foram removidas.',
+      expLabel: 'Exportar todas as buscas', impLabel: 'Importar todas as buscas',
+      dealNotifyEnable: 'Ativar alertas de compra', dealNotifyDisable: 'Desativar alertas de compra',
       prices: '\u21BB Pre\u00E7os', pricesTip: 'Atualiza agora todos os pre\u00E7os mais baratos',
       langEn: 'English', langPt: 'Portugu\u00EAs (Brasil)',
       resize: 'Redimensionar a barra lateral', resizeTip: 'Arraste, ou use as setas do teclado, para redimensionar',
@@ -131,7 +137,7 @@
       aRunFirstQuick: 'Fa\u00E7a uma busca primeiro para que a p\u00E1gina tenha uma URL de busca e depois use a inser\u00E7\u00E3o r\u00E1pida.', aReadCurrent: 'N\u00E3o foi poss\u00EDvel ler a busca atual.',
       aQuickType: 'A inser\u00E7\u00E3o r\u00E1pida n\u00E3o reconhece este tipo de item (armaduras, an\u00E9is, amuletos e armas s\u00E3o suportados).',
       impFailed: 'Falha ao importar: ', badFormat: 'formato inv\u00E1lido',
-      watchLabel: 'Avisar se o pre\u00E7o cair em', watchSave: 'Salvar', watchOff: 'Desativar',
+      watchLabel: 'Avisar se o pre\u00E7o cair em', watchSave: 'Salvar', watchOff: 'Desativar', watchEnable: 'Ativar', watchDisable: 'Desativar',
       nWatchOn: 'Monitoramento de pre\u00E7o ativado', nWatchText: (name, p) => `${name}: avisa em quedas de ${p}% ou mais`, nDrop: 'Queda de pre\u00E7o: ',
       nDropText: (f, t, c, p, total) => `${f} \u2192 ${t} ${c} (\u2212${p}%)${total != null ? ', ' + total + ' an\u00FAncios' : ''}`,
       checking: 'Verificando\u2026', queued: 'Na fila\u2026', inQueue: (s) => `${s}s na fila`,
@@ -153,7 +159,6 @@
       buyExpired: 'Token da oferta expirado. Atualizando preço; clique em Comprar novamente para verificar.',
       buyFailed: 'Não foi possível concluir a ação. Atualize o preço e tente novamente.',
       dealNotify: 'Avisar quando Comprar estiver disponível', dealNotifyOn: 'Notificações de ofertas disponíveis ativadas.', dealNotifyOff: 'Notificações de ofertas disponíveis desativadas.',
-      dealNotifyEnable: 'Ativar alertas de compra', dealNotifyDisable: 'Desativar alertas de compra',
       dealNotifyDenied: 'Permita notificações no navegador para usar esta opção.', dealNotifyUnsupported: 'Este navegador não oferece suporte a notificações.',
       dealNotifyMarker: 'Compra', dealNotifyOnState: 'Notificações de ofertas disponíveis ativadas', watchOnState: 'Notificações de queda de preço ativadas',
       watchPanelTitle: 'Notificação de queda de preço', watchPanelSet: 'Definir limite do alerta',
@@ -655,10 +660,11 @@
   .pss-item{display:flex;gap:6px;padding:8px;margin:6px 0;background:#201911;border:1px solid #3a2e21;border-left:3px solid #6b5438;border-radius:4px}
   .pss-item:hover{background:#271f15}
   .pss-item.pss-active{border-color:#e0b860;border-left-width:5px;background:#33291a;box-shadow:0 0 0 1px #e0b86055,0 0 10px #e0b86033}
-  .pss-item.pss-active .pss-meta{color:#e0b860}
-  .pss-active-mark{flex:none;font-size:11px;line-height:1;color:#e0b860}
   .pss-item.pss-dragover{box-shadow:0 -2px 0 #e0b860}
-  .pss-handle{cursor:grab;flex:none;color:#6f5d44;user-select:none;padding-top:2px}
+  .pss-handle{cursor:grab;flex:none;width:30px;min-height:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;padding:0;background:#302317;border:1px solid #6b5438;border-radius:5px;color:#d0aa60;font:700 22px/1 inherit;user-select:none;touch-action:none}
+  .pss-handle:hover{background:#49351e;border-color:#c8a35a;color:#ffe0a0}
+  .pss-handle:active{cursor:grabbing;background:#60471f}
+  .pss-handle:focus-visible{outline:2px solid #e0b860;outline-offset:1px}
   .pss-main{flex:1;min-width:0}
   .pss-hd{display:flex;align-items:center;align-content:flex-start;flex-wrap:wrap;gap:4px 12px;padding:9px 11px;background:linear-gradient(180deg,#130e09,#0a0705);border:1px solid #33271a;border-bottom:2px solid #5a4630;border-radius:5px}
   .pss-name{flex:1 1 96px;min-width:0;display:block;font-size:16px;font-weight:700;color:#f6e3b4;overflow-wrap:break-word;word-break:normal;cursor:pointer}
@@ -705,6 +711,9 @@
   .pss-bell-mark{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 3px;border-radius:8px;font-size:9px;font-weight:800;line-height:1}
   .pss-bell-drop{background:#5a4318;color:#f4d98a;border:1px solid #a98945}
   .pss-bell-deal{background:#20374c;color:#c7e2fa;border:1px solid #527ea6}
+  .pss-clear-all{margin-left:auto;background:#39201b;border-color:#78423a;color:#efc0b7}
+  .pss-clear-all:hover{background:#512822;border-color:#b05a4d;color:#fff0eb}
+  .pss-clear-all:disabled{opacity:.5;cursor:not-allowed}
   .pss-copy-btn{margin-top:4px}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
   .pss-drop:hover{background:#a8352b}
@@ -799,7 +808,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '42').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '43').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -812,7 +821,7 @@
     <div class="pss-save-row pss-hide"><button class="pss-btn pss-save" id="pss-add" data-t="save" data-tt="saveTip"></button><button class="pss-btn pss-quick" id="pss-quick" data-tt="quickTip" data-t="quick"></button></div>
     <div class="pss-tools pss-hide" id="pss-tools"><button class="pss-btn" id="pss-newfolder" data-tt="newFolderTip" data-t="newFolder"></button><button class="pss-btn pss-purple" id="pss-impfolder" data-tt="impFolderTip" data-t="impFolder"></button><button class="pss-btn" id="pss-foldall" style="display:none"></button></div>
     <div class="pss-body pss-hide" id="pss-list"></div>
-    <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><span class="pss-status" id="pss-status"></span></div>`;
+    <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><button class="pss-btn pss-clear-all" id="pss-clear-all" data-tt="clearAll" data-t="clearAll"></button><span class="pss-status" id="pss-status"></span></div>`;
 
   document.body.appendChild(root);
   const toastEl = document.createElement('div'); toastEl.className = 'pss-toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite'); root.appendChild(toastEl);
@@ -844,9 +853,9 @@
       const row = document.createElement('div');
       row.className = 'pss-item' + (activeId && activeId === s.uid ? ' pss-active' : '');
       row.dataset.uid = s.uid;
-      row.innerHTML = `<span class="pss-handle" title="${T('drag')}">⠿</span>
+      row.innerHTML = `<button type="button" class="pss-handle" title="${T('drag')}" aria-label="${T('drag')}" draggable="false">⠿</button>
         <div class="pss-main">
-          <div class="pss-mrow"><div class="pss-meta"></div><span class="pss-active-mark" hidden title="${T('activeTitle')}">●</span><div class="pss-actions"><button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button><button class="pss-btn pss-icon" data-a="hist" title="${T('histTip')}" aria-label="${T('histTip')}">📈</button><span class="pss-sep" aria-hidden="true"></span><button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button><button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button><button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button></div></div>
+          <div class="pss-mrow"><div class="pss-actions"><button class="pss-btn pss-icon pss-bell" data-a="bell" title="${T('bell')}">🔔</button><button class="pss-btn pss-icon" data-a="hist" title="${T('histTip')}" aria-label="${T('histTip')}">📈</button><span class="pss-sep" aria-hidden="true"></span><button class="pss-btn pss-icon pss-upd" data-a="upd" title="${T('upd')}">\u27f3</button><button class="pss-btn pss-icon" data-a="ren" title="${T('ren')}">✎</button><button class="pss-btn pss-icon pss-del" data-a="del" title="${T('del')}">✕</button></div></div>
           <div class="pss-hd"><div class="pss-name"></div><div class="pss-price"></div></div>
           <div class="pss-fbar" role="button" tabindex="0"><span class="pss-fcaret">\u25be</span><span class="pss-ftitle"></span><span class="pss-fhint"></span></div>
           <div class="pss-fold"><div class="pss-foldin">
@@ -894,9 +903,6 @@
         chipBox.appendChild(more);
       }
       if (!rest.length) chipBox.remove();
-      const metaEl = row.querySelector('.pss-meta');
-      metaEl.textContent = '🏴'; metaEl.title = s.league;
-      row.querySelector('.pss-active-mark').hidden = !(activeId && activeId === s.uid);
       paintPrice(row, s);
 
       nameEl.onclick = () => {
