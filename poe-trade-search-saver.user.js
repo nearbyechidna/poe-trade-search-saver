@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      40
+// @version      41
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -90,6 +90,8 @@
       buyFailed: 'Could not complete the trade action. Refresh the price and try again.',
       dealNotify: 'Notify when Buy is available', dealNotifyOn: 'Buy availability notifications enabled.', dealNotifyOff: 'Buy availability notifications disabled.',
       dealNotifyDenied: 'Allow browser notifications to use this option.', dealNotifyUnsupported: 'This browser does not support notifications.',
+      dealNotifyMarker: 'Buy', dealNotifyOnState: 'Buy-availability notifications on', watchOnState: 'Price-drop notifications on',
+      watchPanelTitle: 'Price-drop notification', watchPanelSet: 'Set alert threshold',
       dealAvailableTitle: 'Buy offer available',
       dealAvailableText: (name, amount, cur) => `${name}: ${amount} ${cur} can be bought now. Open the saved search and click Buy.`,
       limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
@@ -150,6 +152,8 @@
       buyFailed: 'Não foi possível concluir a ação. Atualize o preço e tente novamente.',
       dealNotify: 'Avisar quando Comprar estiver disponível', dealNotifyOn: 'Notificações de ofertas disponíveis ativadas.', dealNotifyOff: 'Notificações de ofertas disponíveis desativadas.',
       dealNotifyDenied: 'Permita notificações no navegador para usar esta opção.', dealNotifyUnsupported: 'Este navegador não oferece suporte a notificações.',
+      dealNotifyMarker: 'Compra', dealNotifyOnState: 'Notificações de ofertas disponíveis ativadas', watchOnState: 'Notificações de queda de preço ativadas',
+      watchPanelTitle: 'Notificação de queda de preço', watchPanelSet: 'Definir limite do alerta',
       dealAvailableTitle: 'Oferta disponível para compra',
       dealAvailableText: (name, amount, cur) => `${name}: ${amount} ${cur} pode ser comprado agora. Abra a busca salva e clique em Comprar.`,
       limitedRetry: (m) => `Limite de requisi\u00E7\u00F5es, tente em ${m} min`, limitedPaused: (m) => `Limite de requisi\u00E7\u00F5es, pausado por ${m} min`, updFailed: 'Falha ao atualizar os pre\u00E7os'
@@ -685,22 +689,36 @@
   .pss-deal.pss-whisper:hover{background:#294967;border-color:#78a9d8}
   .pss-deal:disabled{opacity:.7;cursor:progress}
   .pss-deal-ico{font-size:13px;line-height:1}
-  .pss-deal-watch{display:inline-flex;align-items:center;gap:4px;margin-top:2px;color:#c9b78a;font-size:10.5px;line-height:1.2;white-space:nowrap;cursor:pointer}
-  .pss-deal-watch input{width:14px;height:14px;margin:0;accent-color:#c8a35a;cursor:pointer}
-  .pss-deal-watch input:focus-visible{outline:2px solid #e0b860;outline-offset:2px}
   .pss-toast{position:absolute;top:54px;left:10px;right:10px;z-index:2;padding:8px 10px;background:#332818;border:1px solid #8c7432;border-left:3px solid #e0b860;border-radius:4px;color:#f4e6b8;box-shadow:0 4px 12px #0009;font-size:12px;line-height:1.35;pointer-events:none;opacity:0;visibility:hidden}
   .pss-toast.pss-on{opacity:1;visibility:visible}
   .pss-toast.pss-bad{background:#3a201c;border-color:#a44d43;border-left-color:#e36c5c;color:#ffe0db}
   .pss-price-top{display:flex;align-items:center;justify-content:flex-end;gap:6px;max-width:100%}
   .pss-bell.pss-on{background:#5a4318;border-color:#e0b860;opacity:1}
   .pss-actions .pss-btn.pss-on{width:auto;padding:0 8px;gap:4px}
-  .pss-bell-on{font-size:11px;font-weight:800;letter-spacing:.3px;line-height:1;color:#f4d98a}
+  .pss-bell-marks{display:inline-flex;align-items:center;gap:2px}
+  .pss-bell-mark{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 3px;border-radius:8px;font-size:9px;font-weight:800;line-height:1}
+  .pss-bell-drop{background:#5a4318;color:#f4d98a;border:1px solid #a98945}
+  .pss-bell-deal{background:#20374c;color:#c7e2fa;border:1px solid #527ea6}
   .pss-copy-btn{margin-top:4px}
   .pss-drop{color:#fff;background:#8a2a22;border:1px solid #d65a4a;border-radius:3px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer}
   .pss-drop:hover{background:#a8352b}
   .pss-watch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;padding:6px;background:#1b1610;border:1px solid #6b5438;border-radius:4px;font-size:12.5px}
+  .pss-watch-title{flex:1 1 100%;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#b9a06a}
+  .pss-watch-threshold{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;width:100%;min-width:0}
+  .pss-watch-threshold .pss-watch-label{flex:none}
+  .pss-watch-threshold>span:first-child{flex:none}
+  .pss-watch-threshold .pss-vin.pss-pct{flex:none}
+  .pss-watch-threshold .pss-pct{flex:none}
+  .pss-watch-threshold .pss-watch-actions{margin-left:auto;display:flex;gap:4px;flex:none}
+  .pss-watch-threshold .pss-watch-actions button{min-width:48px;padding-left:6px;padding-right:6px}
   .pss-watch .pss-pct{width:48px;text-align:center}
   .pss-watch .pss-pct.pss-bad{border-color:#d65a4a}
+  .pss-watch-deal{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:3px 6px;color:#d8c9a3;font-size:12px;cursor:pointer}
+  .pss-watch-deal input{width:16px;height:16px;margin:0;accent-color:#c8a35a}
+  .pss-watch-deal input:focus-visible{outline:2px solid #e0b860;outline-offset:2px}
+  .pss-watch-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1 1 100%;border-top:1px solid #3a2e21;padding-top:5px;margin-top:1px}
+  .pss-watch-row .pss-watch-deal{margin-left:0;padding:3px 0 3px 4px}
+  .pss-watch-actions{display:flex;gap:6px;align-items:center}
   .pss-histpop{margin:5px 0;padding:8px 10px;background:#1b1610;border:1px solid #6b5438;border-radius:4px}
   .pss-hist-head{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#f0dcae}
   .pss-hist-head .pss-hist-x{margin-left:auto}
@@ -777,7 +795,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '40').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '41').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -876,15 +894,6 @@
       metaEl.textContent = '🏴'; metaEl.title = s.league;
       row.querySelector('.pss-active-mark').hidden = !(activeId && activeId === s.uid);
       paintPrice(row, s);
-      if (poe2Seg(s)) {
-        const watch = document.createElement('label'); watch.className = 'pss-deal-watch';
-        const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!s.dealNotify;
-        input.setAttribute('aria-label', T('dealNotify')); input.title = T('dealNotify');
-        input.onchange = () => setDealNotify(s.uid, input);
-        const text = document.createElement('span'); text.textContent = T('dealNotify');
-        watch.append(input, text);
-        row.querySelector('.pss-hd').after(watch);
-      }
 
       nameEl.onclick = () => {
         setActive(s.uid);
@@ -897,12 +906,29 @@
         store(load().filter(x => x.uid !== s.uid)); if (getActive() === s.uid) setActive(''); render();
       };
       const bell = row.querySelector('[data-a=bell]');
-      if (s.watch) { bell.classList.add('pss-on'); bell.title = T('bellOn', s.watch.pct); const on = document.createElement('span'); on.className = 'pss-bell-on'; on.textContent = T('bellOnShort'); bell.appendChild(on); }
+      if (s.watch || s.dealNotify) {
+        bell.classList.add('pss-on');
+        const titles = [];
+        const marks = document.createElement('span'); marks.className = 'pss-bell-marks';
+        if (s.watch) {
+          titles.push(T('watchOnState'));
+          const mark = document.createElement('span'); mark.className = 'pss-bell-mark pss-bell-drop'; mark.textContent = '↓%';
+          mark.title = T('bellOn', s.watch.pct); mark.setAttribute('aria-label', T('watchOnState')); marks.appendChild(mark);
+        }
+        if (s.dealNotify) {
+          titles.push(T('dealNotifyOnState'));
+          const mark = document.createElement('span'); mark.className = 'pss-bell-mark pss-bell-deal'; mark.textContent = T('dealNotifyMarker');
+          mark.title = T('dealNotifyOnState'); mark.setAttribute('aria-label', T('dealNotifyOnState')); marks.appendChild(mark);
+        }
+        bell.appendChild(marks);
+        bell.title = titles.join(' · '); bell.setAttribute('aria-label', bell.title);
+        bell.setAttribute('aria-pressed', 'true');
+      } else { bell.title = T('bell'); bell.setAttribute('aria-label', T('bell')); bell.setAttribute('aria-pressed', 'false'); }
       bell.onclick = () => openWatchPanel(row, s);
       row.querySelector('[data-a=hist]').onclick = () => openHistPanel(row, s);
       row.querySelector('[data-a=upd]').onclick = () => updateSearch(s, name);
       row.addEventListener('click', (e) => {   // Ctrl+click anywhere on the card = the update button
-      if (!(e.ctrlKey || e.metaKey) || e.target.closest('button,input,textarea,.pss-deal-watch')) return;
+      if (!(e.ctrlKey || e.metaKey) || e.target.closest('button,input,textarea,.pss-watch')) return;
         e.preventDefault(); e.stopPropagation(); updateSearch(s, name);
       }, true);
       row.querySelector('[data-a=ren]').onclick = () => startRename(row, s, name);
@@ -1060,7 +1086,7 @@
   // ---------- Drag and drop (live, like the Firefox tab bar) ----------
   // The dragged card follows the pointer, the original turns into a dashed slot that moves through the list,
   // and everything else slides out of the way, so you see the result before you let go.
-  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-deal-watch,.pss-chip.pss-more';
+  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-chip.pss-more';
   let drag = null;
 
   function dragPlace(y) {
@@ -1561,24 +1587,32 @@
 
   async function setDealNotify(uid, input) {
     const enabled = input.checked;
+    const row = input.closest('.pss-item');
+    const keepPanelOpen = !!(row && row.querySelector('.pss-watch'));
+    const restorePanel = (saved) => {
+      render();
+      if (!keepPanelOpen) return;
+      const liveRow = listEl.querySelector('.pss-item[data-uid="' + uid + '"]');
+      const current = load().find(x => x.uid === uid) || saved;
+      if (liveRow && current) openWatchPanel(liveRow, current, false);
+    };
     if (enabled) {
-      if (!('Notification' in window)) { showToast(T('dealNotifyUnsupported'), true); render(); return; }
+      if (!('Notification' in window)) { showToast(T('dealNotifyUnsupported'), true); restorePanel(); return; }
       let permission = Notification.permission;
       if (permission !== 'granted' && permission !== 'denied') {
         try { permission = await Notification.requestPermission(); } catch (e) { permission = 'denied'; }
       }
-      if (permission !== 'granted') { showToast(T('dealNotifyDenied'), true); render(); return; }
+      if (permission !== 'granted') { showToast(T('dealNotifyDenied'), true); restorePanel(); return; }
     }
     const arr = load(), s = arr.find(x => x.uid === uid);
     if (!s) return;
     input.disabled = true;
     if (enabled) s.dealNotify = true; else delete s.dealNotify;
     store(arr);
-    showToast(T(enabled ? 'dealNotifyOn' : 'dealNotifyOff'));
-    render();
+    restorePanel(s);
     if (enabled) {
       await refreshPrices(true, [uid]);
-      const cb = listEl.querySelector('.pss-item[data-uid="' + uid + '"] .pss-deal-watch input');
+      const cb = listEl.querySelector('.pss-item[data-uid="' + uid + '"] .pss-watch-deal input');
       if (cb) cb.disabled = false;
     }
   }
@@ -1607,27 +1641,45 @@
     return { from: prev.amount, to: cur.amount, currency: cur.currency, pct, total: cur.total, t: Date.now() };
   }
 
-  function openWatchPanel(row, s) {
+  function openWatchPanel(row, s, focusInput = true) {
     const old = row.querySelector('.pss-watch');
     if (old) { old.remove(); return; }
     row.draggable = false;
     const box = document.createElement('div'); box.className = 'pss-watch';
     const mkBtn = (txt) => { const b = document.createElement('button'); b.className = 'pss-btn'; b.textContent = txt; return b; };
-    const label = document.createElement('span'); label.textContent = T('watchLabel');
+    const title = document.createElement('span'); title.className = 'pss-watch-title'; title.textContent = T('watchPanelTitle');
+    const label = document.createElement('span'); label.className = 'pss-watch-label'; label.textContent = T('watchLabel');
     const input = document.createElement('input'); input.className = 'pss-vin pss-pct'; input.value = s.watch ? s.watch.pct : 50;
     input.setAttribute('inputmode', 'decimal');
     const pctSign = document.createElement('span'); pctSign.textContent = '%';
+    const threshold = document.createElement('span'); threshold.className = 'pss-watch-threshold';
+    threshold.setAttribute('aria-label', T('watchPanelSet'));
     const ok = mkBtn(s.watch ? T('watchSave') : T('watchEnable')), cancel = mkBtn(T('cancel'));
-    box.append(label, input, pctSign, ok, cancel);
-    if (s.watch) {
-      const off = mkBtn(T('watchOff'));
-      off.onclick = () => {
-        const arr = load(); const t = arr.find(x => x.uid === s.uid);
-        if (t) { delete t.watch; delete t.alert; store(arr); }
-        render();
-      };
-      box.appendChild(off);
+    threshold.append(label, input, pctSign);
+    const options = document.createElement('span'); options.className = 'pss-watch-row';
+    cancel.onclick = () => render();
+    const actions = document.createElement('span'); actions.className = 'pss-watch-actions'; actions.append(ok, cancel);
+    threshold.appendChild(actions);
+    box.append(title, threshold);
+      if (s.watch) {
+        const off = mkBtn(T('watchOff'));
+        off.onclick = () => {
+          const arr = load(); const t = arr.find(x => x.uid === s.uid);
+          if (t) { delete t.watch; delete t.alert; store(arr); }
+          render();
+        };
+        if (poe2Seg(s)) options.appendChild(off);
+        else box.appendChild(off);
+      }
+    if (poe2Seg(s)) {
+      const dealLabel = document.createElement('label'); dealLabel.className = 'pss-watch-deal';
+      const dealInput = document.createElement('input'); dealInput.type = 'checkbox'; dealInput.checked = !!s.dealNotify;
+      dealInput.setAttribute('aria-label', T('dealNotify')); dealInput.onchange = () => setDealNotify(s.uid, dealInput);
+      dealInput.onclick = (e) => e.stopPropagation(); dealLabel.onclick = (e) => e.stopPropagation();
+      const dealText = document.createElement('span'); dealText.textContent = T('dealNotify');
+      dealLabel.append(dealInput, dealText); options.appendChild(dealLabel);
     }
+    if (poe2Seg(s)) box.appendChild(options);
     const commit = () => {
       const n = Number(String(input.value).replace(',', '.'));
       if (!(n > 0 && n <= 100)) { input.classList.add('pss-bad'); input.focus(); return; }
@@ -1642,11 +1694,10 @@
         if (!t.price) refreshPrices(true, [t.uid]);   // get a starting price to compare against
       }
     };
-    ok.onclick = commit;
-    cancel.onclick = () => render();
     input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') commit(); if (e.key === 'Escape') render(); };
+    ok.onclick = commit;
     row.querySelector('.pss-hd').after(box);
-    input.focus(); input.select();
+    if (focusInput) { input.focus(); input.select(); }
   }
 
   // ---------- Cheapest price (kept gentle on the trade site) ----------
@@ -1823,7 +1874,7 @@
       const s = list.find(x => x.uid === row.dataset.uid);
       if (s) {
         paintPrice(row, s);
-        const cb = row.querySelector('.pss-deal-watch input');
+        const cb = row.querySelector('.pss-watch-deal input');
         if (cb) cb.checked = !!s.dealNotify;
       }
     });
