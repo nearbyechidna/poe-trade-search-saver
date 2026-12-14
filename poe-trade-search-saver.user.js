@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      37
+// @version      38
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -80,6 +80,14 @@
       histEmpty: 'No price history yet. Every price check records a point here.',
       histStats: (min, max, cur, n) => `Low ${min} ${cur} · High ${max} ${cur} · ${n} ${plural(n, 'check', 'checks')}`,
       histLast: (age) => `latest ${age}`, copyItem: 'Copy for PoB',
+      buyTip2: 'Buy now: Travel to Hideout if an offer at this price allows it, otherwise whisper an online seller', buyAction: 'Buy', travelTip: 'Travel to the hideout', whisperTip: 'Whisper online seller',
+      buyBusy: 'Checking offers…', buyNoMatch: 'No matching-price offer is currently available.',
+      buyPriceChanged: 'The cheapest price changed. Price refreshed; click Buy again to recheck.',
+      buyTravelSent: 'Travel request sent.', buyInDemandSent: 'Item is in demand; travel request sent anyway.',
+      buyWhisperSent: (name) => `Whisper sent to ${name}.`,
+      buyTravelFailed: 'Could not travel to the seller.',
+      buyExpired: 'Offer token expired. Refreshing price; click Buy again to recheck.',
+      buyFailed: 'Could not complete the trade action. Refresh the price and try again.',
       limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
     },
     pt: {
@@ -128,6 +136,14 @@
       histEmpty: 'Sem hist\u00F3rico ainda. Cada verifica\u00E7\u00E3o de pre\u00E7o registra um ponto aqui.',
       histStats: (min, max, cur, n) => `M\u00EDn ${min} ${cur} · M\u00E1x ${max} ${cur} · ${n} ${plural(n, 'verifica\u00E7\u00E3o', 'verifica\u00E7\u00F5es')}`,
       histLast: (age) => `\u00FAltimo ${age}`, copyItem: 'Copiar p/ PoB',
+      buyTip2: 'Comprar agora: Viajar para o Esconderijo se alguma oferta neste pre\u00E7o permitir, sen\u00E3o sussurrar para um vendedor online', buyAction: 'Comprar', travelTip: 'Viajar para o esconderijo', whisperTip: 'Sussurrar para o vendedor online',
+      buyBusy: 'Verificando ofertas…', buyNoMatch: 'Nenhuma oferta disponível com esse preço.',
+      buyPriceChanged: 'O menor preço mudou. Preço atualizado; clique em Comprar novamente para verificar.',
+      buyTravelSent: 'Solicitação de viagem enviada.', buyInDemandSent: 'Item em alta demanda; solicitação de viagem enviada mesmo assim.',
+      buyWhisperSent: (name) => `Mensagem enviada para ${name}.`,
+      buyTravelFailed: 'Não foi possível viajar até o vendedor.',
+      buyExpired: 'Token da oferta expirado. Atualizando preço; clique em Comprar novamente para verificar.',
+      buyFailed: 'Não foi possível concluir a ação. Atualize o preço e tente novamente.',
       limitedRetry: (m) => `Limite de requisi\u00E7\u00F5es, tente em ${m} min`, limitedPaused: (m) => `Limite de requisi\u00E7\u00F5es, pausado por ${m} min`, updFailed: 'Falha ao atualizar os pre\u00E7os'
     }
   };
@@ -655,7 +671,16 @@
   .pss-v.pss-eq{color:#f4e6b8;background:#3a2f17;border-color:#8c7432}
   .pss-price{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;margin-left:auto;text-align:right;cursor:pointer}
   .pss-price.pss-loading{gap:2px}
-  .pss-ld-row{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .pss-deal{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;background:#22402b;border:1px solid #5f8a54;border-radius:4px;color:#c9e8ba;font:600 11px/1.2 inherit;white-space:nowrap;cursor:pointer}
+  .pss-deal:hover{background:#2e5738;border-color:#82b873}
+  .pss-deal.pss-whisper{background:#20374c;border-color:#527ea6;color:#c7e2fa}
+  .pss-deal.pss-whisper:hover{background:#294967;border-color:#78a9d8}
+  .pss-deal:disabled{opacity:.7;cursor:progress}
+  .pss-deal-ico{font-size:13px;line-height:1}
+  .pss-toast{position:absolute;top:54px;left:10px;right:10px;z-index:2;padding:8px 10px;background:#332818;border:1px solid #8c7432;border-left:3px solid #e0b860;border-radius:4px;color:#f4e6b8;box-shadow:0 4px 12px #0009;font-size:12px;line-height:1.35;pointer-events:none;opacity:0;visibility:hidden}
+  .pss-toast.pss-on{opacity:1;visibility:visible}
+  .pss-toast.pss-bad{background:#3a201c;border-color:#a44d43;border-left-color:#e36c5c;color:#ffe0db}
+  .pss-price-top{display:flex;align-items:center;justify-content:flex-end;gap:6px;max-width:100%}
   .pss-bell.pss-on{background:#5a4318;border-color:#e0b860;opacity:1}
   .pss-actions .pss-btn.pss-on{width:auto;padding:0 8px;gap:4px}
   .pss-bell-on{font-size:11px;font-weight:800;letter-spacing:.3px;line-height:1;color:#f4d98a}
@@ -741,7 +766,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '37').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '38').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -757,6 +782,14 @@
     <div class="pss-foot pss-hide"><button class="pss-btn" id="pss-exp" data-tt="expTip" data-t="exp"></button><button class="pss-btn" id="pss-imp" data-tt="impTip" data-t="imp"></button><button class="pss-btn" id="pss-prices" data-tt="pricesTip" data-t="prices"></button><span class="pss-status" id="pss-status"></span></div>`;
 
   document.body.appendChild(root);
+  const toastEl = document.createElement('div'); toastEl.className = 'pss-toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite'); root.appendChild(toastEl);
+  let toastTimer = 0;
+  function showToast(message, isError) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = message;
+    toastEl.className = 'pss-toast' + (isError ? ' pss-bad' : '') + ' pss-on';
+    toastTimer = setTimeout(() => { toastEl.classList.remove('pss-on'); }, 4500);
+  }
 
   function setWidthPx(w) {
     document.documentElement.style.setProperty('--pss-w', w + 'px');
@@ -1558,7 +1591,7 @@
   }
 
   // ---------- Cheapest price (kept gentle on the trade site) ----------
-  // Each refresh costs 2 requests per search (search + fetch of the first result).
+  // Each refresh costs 2 requests per search; PoE2 fetches up to 10 offers in its second request.
   const PRICE_TTL = 30 * 60 * 1000;          // a price counts as fresh for 30 minutes
   const PRICE_GAP = 7000;                    // pause between searches
   const PRICE_CHECK_EVERY = 5 * 60 * 1000;   // how often to look for stale prices (cheap, local)
@@ -1683,6 +1716,19 @@
     el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', T('refreshTip'));
     el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); refreshPrices(true, [s.uid]); } };
     const pr = s.price;
+    const offer = !!poe2Seg(s) && pr && !pr.none && (pr.deal === 'travel' || pr.deal === 'whisper');
+    let buyBtn = null;
+    if (offer) {
+      buyBtn = document.createElement('button');
+      buyBtn.type = 'button';
+      buyBtn.className = 'pss-deal' + (pr.deal === 'whisper' ? ' pss-whisper' : '');
+      buyBtn.title = pr.deal === 'whisper' ? T('whisperTip') : T('travelTip');
+      buyBtn.setAttribute('aria-label', buyBtn.title);
+      const ico = document.createElement('span'); ico.className = 'pss-deal-ico'; ico.setAttribute('aria-hidden', 'true'); ico.innerHTML = pr.deal === 'whisper' ? '&#9993;' : '&#8962;'; buyBtn.appendChild(ico);
+      const label = document.createElement('span'); label.textContent = T('buyAction'); buyBtn.appendChild(label);
+      buyBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); executeDeal(s.uid, buyBtn); };
+      buyBtn.onkeydown = (e) => e.stopPropagation();
+    }
     const main = document.createElement('b');
     const sub = document.createElement('span'); sub.className = 'pss-sub';
     if (!pr) { main.textContent = '\u2014'; sub.textContent = T('notChecked'); }
@@ -1691,7 +1737,12 @@
       main.textContent = `${pr.amount} ${CUR_SHORT[pr.currency] || pr.currency}`;
       sub.textContent = ageText(pr.t); sub.classList.add('pss-age');
     }
-    el.appendChild(main); el.appendChild(sub);
+    if (buyBtn && !pr.none) {
+      const priceRow = document.createElement('span'); priceRow.className = 'pss-price-top';
+      priceRow.append(main, buyBtn);
+      el.appendChild(priceRow);
+    } else el.appendChild(main);
+    el.appendChild(sub);
     if (s.alert) {
       const d = document.createElement('span'); d.className = 'pss-drop';
       const cu = CUR_SHORT[s.alert.currency] || s.alert.currency;
@@ -1829,12 +1880,137 @@
     const t = Date.now();
     if (!sj.result || !sj.result.length) return { price: { none: true, total: 0, t }, cached };
     await sleep(600);
-    const fr = await api(`/api/${g}/fetch/${sj.result[0]}?query=${sj.id}${rp ? '&realm=poe2' : ''}`);
-    if (!fr.ok) return { fail: true };
-    const fj = await fr.json();
-    const pr = fj.result && fj.result[0] && fj.result[0].listing && fj.result[0].listing.price;
+    const scan = await scanOffers(g, rp, sj, null, rp ? DEAL_BATCH : 1);
+    if (scan.error) return { fail: true };
+    const pr = scan.cheapest;
     if (!pr) return { price: { none: true, total: sj.total, t }, cached };
-    return { price: { amount: pr.amount, currency: pr.currency, total: sj.total, t }, cached };
+    const price = { amount: pr.amount, currency: pr.currency, type: pr.type, total: sj.total, t };
+    if (scan.candidate) price.deal = scan.candidate.mode;
+    return { price, cached };
+  }
+
+  const DEAL_SCAN_LIMIT = 30;
+  const DEAL_BATCH = 10;
+  const dealBusy = new Set();
+  const dealPriceKey = (p) => p && !p.none && Number.isFinite(Number(p.amount)) && p.currency
+    ? `${Number(p.amount)}|${String(p.currency).toLowerCase()}` : '';
+  const offerPriceMatches = (a, b) => !!dealPriceKey(a) && dealPriceKey(a) === dealPriceKey(b);
+
+  async function fetchDealListings(game, realm, ids, queryId) {
+    const g = game === 'trade2' ? 'trade2' : 'trade';
+    const rp = realm || '';
+    const url = `/api/${g}/fetch/${ids.join(',')}?query=${encodeURIComponent(queryId)}${rp ? `&realm=${encodeURIComponent(rp.replace(/\/$/, ''))}` : ''}`;
+    const res = await api(url);
+    if (!res.ok) return null;
+    return (await res.json()).result || [];
+  }
+
+  // Look through contiguous cheapest-price offers; Travel wins over Whisper. Tokens stay in local variables.
+  async function scanOffers(g, rp, sj, expectedPrice, limit) {
+    const ids = sj.result.slice(0, limit);
+    let cheapest = null;
+    const travel = [], whisper = [];
+    for (let i = 0; i < ids.length; i += DEAL_BATCH) {
+      const batch = await fetchDealListings(g, rp, ids.slice(i, i + DEAL_BATCH), sj.id);
+      if (!batch) return { error: 'failed' };
+      if (i === 0) {
+        const first = batch.find(x => x && x.id === ids[0]);
+        cheapest = first && first.listing && first.listing.price;
+        if (!cheapest) return { cheapest: null, candidate: null };
+        if (expectedPrice && !offerPriceMatches(cheapest, expectedPrice)) return { error: 'changed', cheapest };
+      }
+      batch.forEach(item => {
+        const listing = item && item.listing;
+        if (!listing || !offerPriceMatches(listing.price, cheapest)) return;
+        if (listing.hideout_token && listing.price.type === '~b/o') travel.push({ mode: 'travel', token: listing.hideout_token, listing });
+        else if (listing.whisper_token && listing.account && listing.account.online) whisper.push({ mode: 'whisper', token: listing.whisper_token, listing });
+      });
+      if (travel.length) break;
+      if (batch.some(x => x && x.listing && !offerPriceMatches(x.listing.price, cheapest))) break;
+      if (i + DEAL_BATCH < ids.length) await sleep(600);
+    }
+    return { candidate: travel[0] || whisper[0] || null, cheapest };
+  }
+
+  // Click-only: re-search, confirm the cheapest price is unchanged, then look at up to DEAL_SCAN_LIMIT offers
+  // (10 per fetch, the API maximum). Tokens stay in local variables and are never stored.
+  async function freshDealListings(s, expectedPrice) {
+    const g = s.game, rp = poe2Seg(s), L = encodeURIComponent(s.league);
+    let q = await decodeEmbedded(s.id_search);
+    if (!q && s.qcache) q = s.qcache;
+    if (!q) {
+      const stateRes = await api(`/api/${g}/search/${rp}${L}/${s.id_search}`);
+      if (!stateRes.ok) return { error: 'failed' };
+      q = (await stateRes.json()).query;
+      if (!q) return { error: 'failed' };
+      await sleep(1200);
+    }
+    const sr = await api(`/api/${g}/search/${rp}${L}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: q, sort: { price: 'asc' } })
+    });
+    if (!sr.ok) return { error: 'failed' };
+    const sj = await sr.json();
+    if (!sj.result || !sj.result.length) return { error: 'none' };
+    return scanOffers(g, rp, sj, expectedPrice, DEAL_SCAN_LIMIT);
+  }
+
+  async function postTradeWhisper(game, token, continuation) {
+    const res = await api(`/api/${game}/whisper`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ token, ...(continuation ? { continue: continuation } : {}) })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) throw new Error((data.error && data.error.message) || 'Trade action failed');
+    return data;
+  }
+
+  async function executeDeal(uidValue, button) {
+    if (dealBusy.has(uidValue)) return;
+    const saved = load().find(x => x.uid === uidValue);
+    if (!saved || !poe2Seg(saved) || !saved.price || saved.price.none) return;
+    dealBusy.add(uidValue);
+    button.disabled = true; const bl = button.lastElementChild; if (bl) bl.textContent = T('buyBusy');
+    try {
+      const result = await freshDealListings(saved, saved.price);
+      if (result.error === 'changed') {
+        const arr = load(), t = arr.find(x => x.uid === uidValue);
+        if (t && result.cheapest) {
+          t.price = { amount: result.cheapest.amount, currency: result.cheapest.currency, type: result.cheapest.type, total: null, t: Date.now() };
+          store(arr);
+        }
+        showToast(T('buyPriceChanged')); render(); return;
+      }
+      if (result.error === 'failed') { showToast(T('buyFailed'), true); return; }
+      if (result.error || !result.candidate) {
+        const arr = load(), t = arr.find(x => x.uid === uidValue);
+        if (t && t.price) { delete t.price.deal; store(arr); }
+        showToast(T('buyNoMatch')); render(); return;
+      }
+      const c = result.candidate, listing = c.listing;
+      const arr = load(), t = arr.find(x => x.uid === uidValue);
+      if (t && t.price) { t.price.deal = c.mode; store(arr); }
+      const live = document.querySelector('#pss .pss-item[data-uid="' + uidValue + '"] .pss-deal');
+      if (live) { live.classList.toggle('pss-whisper', c.mode === 'whisper'); const ic = live.querySelector('.pss-deal-ico'); if (ic) ic.innerHTML = c.mode === 'whisper' ? '&#9993;' : '&#8962;'; live.title = c.mode === 'whisper' ? T('whisperTip') : T('travelTip'); }
+      if (c.mode === 'travel') {
+        const sent = await postTradeWhisper(saved.game, c.token);
+        if (!sent.success && sent.continue) {
+          const continued = await postTradeWhisper(saved.game, c.token, sent.continue);
+          showToast(continued.success ? T('buyInDemandSent') : T('buyTravelFailed'), !continued.success);
+        } else showToast(sent.success ? T('buyTravelSent') : T('buyTravelFailed'), !sent.success);
+      } else {
+        const seller = (listing.account && listing.account.name) || '?';
+        const sent = await postTradeWhisper(saved.game, c.token);
+        showToast(sent.success ? T('buyWhisperSent', seller) : T('buyFailed'), !sent.success);
+      }
+    } catch (e) {
+      showToast(e && e.message === 'limited' ? T('limitedPaused', 1) : T('buyFailed'), true);
+    } finally {
+      dealBusy.delete(uidValue);
+      const cur = document.querySelector('#pss .pss-item[data-uid="' + uidValue + '"] .pss-deal');
+      if (cur) { cur.disabled = false; const l2 = cur.lastElementChild; if (l2) l2.textContent = T('buyAction'); }
+    }
   }
 
   // Only one price run at a time. The lock is a Web Lock: the browser drops it by itself the moment the page
