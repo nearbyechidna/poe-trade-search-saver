@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PoE Trade Search Saver
 // @namespace    eduardo.poe.searchsaver
-// @version      39
+// @version      40
 // @homepageURL  https://github.com/nearbyechidna/poe-trade-search-saver
 // @updateURL    https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
 // @downloadURL  https://raw.githubusercontent.com/nearbyechidna/poe-trade-search-saver/main/poe-trade-search-saver.user.js
@@ -88,6 +88,10 @@
       buyTravelFailed: 'Could not travel to the seller.',
       buyExpired: 'Offer token expired. Refreshing price; click Buy again to recheck.',
       buyFailed: 'Could not complete the trade action. Refresh the price and try again.',
+      dealNotify: 'Notify when Buy is available', dealNotifyOn: 'Buy availability notifications enabled.', dealNotifyOff: 'Buy availability notifications disabled.',
+      dealNotifyDenied: 'Allow browser notifications to use this option.', dealNotifyUnsupported: 'This browser does not support notifications.',
+      dealAvailableTitle: 'Buy offer available',
+      dealAvailableText: (name, amount, cur) => `${name}: ${amount} ${cur} can be bought now. Open the saved search and click Buy.`,
       limitedRetry: (m) => `Rate limited, retry in ${m}m`, limitedPaused: (m) => `Rate limited, paused ${m}m`, updFailed: 'Price update failed'
     },
     pt: {
@@ -144,6 +148,10 @@
       buyTravelFailed: 'Não foi possível viajar até o vendedor.',
       buyExpired: 'Token da oferta expirado. Atualizando preço; clique em Comprar novamente para verificar.',
       buyFailed: 'Não foi possível concluir a ação. Atualize o preço e tente novamente.',
+      dealNotify: 'Avisar quando Comprar estiver disponível', dealNotifyOn: 'Notificações de ofertas disponíveis ativadas.', dealNotifyOff: 'Notificações de ofertas disponíveis desativadas.',
+      dealNotifyDenied: 'Permita notificações no navegador para usar esta opção.', dealNotifyUnsupported: 'Este navegador não oferece suporte a notificações.',
+      dealAvailableTitle: 'Oferta disponível para compra',
+      dealAvailableText: (name, amount, cur) => `${name}: ${amount} ${cur} pode ser comprado agora. Abra a busca salva e clique em Comprar.`,
       limitedRetry: (m) => `Limite de requisi\u00E7\u00F5es, tente em ${m} min`, limitedPaused: (m) => `Limite de requisi\u00E7\u00F5es, pausado por ${m} min`, updFailed: 'Falha ao atualizar os pre\u00E7os'
     }
   };
@@ -677,6 +685,9 @@
   .pss-deal.pss-whisper:hover{background:#294967;border-color:#78a9d8}
   .pss-deal:disabled{opacity:.7;cursor:progress}
   .pss-deal-ico{font-size:13px;line-height:1}
+  .pss-deal-watch{display:inline-flex;align-items:center;gap:4px;margin-top:2px;color:#c9b78a;font-size:10.5px;line-height:1.2;white-space:nowrap;cursor:pointer}
+  .pss-deal-watch input{width:14px;height:14px;margin:0;accent-color:#c8a35a;cursor:pointer}
+  .pss-deal-watch input:focus-visible{outline:2px solid #e0b860;outline-offset:2px}
   .pss-toast{position:absolute;top:54px;left:10px;right:10px;z-index:2;padding:8px 10px;background:#332818;border:1px solid #8c7432;border-left:3px solid #e0b860;border-radius:4px;color:#f4e6b8;box-shadow:0 4px 12px #0009;font-size:12px;line-height:1.35;pointer-events:none;opacity:0;visibility:hidden}
   .pss-toast.pss-on{opacity:1;visibility:visible}
   .pss-toast.pss-bad{background:#3a201c;border-color:#a44d43;border-left-color:#e36c5c;color:#ffe0db}
@@ -766,7 +777,7 @@
   .pss-empty{padding:18px;color:#8a7658;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
-  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '39').replace(/(\.0)+$/, '');
+  const VER = String((typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '40').replace(/(\.0)+$/, '');
   const root = document.createElement('div'); root.id = 'pss';
   root.innerHTML = `
     <div id="pss-resize"></div>
@@ -865,6 +876,15 @@
       metaEl.textContent = '🏴'; metaEl.title = s.league;
       row.querySelector('.pss-active-mark').hidden = !(activeId && activeId === s.uid);
       paintPrice(row, s);
+      if (poe2Seg(s)) {
+        const watch = document.createElement('label'); watch.className = 'pss-deal-watch';
+        const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!s.dealNotify;
+        input.setAttribute('aria-label', T('dealNotify')); input.title = T('dealNotify');
+        input.onchange = () => setDealNotify(s.uid, input);
+        const text = document.createElement('span'); text.textContent = T('dealNotify');
+        watch.append(input, text);
+        row.querySelector('.pss-hd').after(watch);
+      }
 
       nameEl.onclick = () => {
         setActive(s.uid);
@@ -882,7 +902,7 @@
       row.querySelector('[data-a=hist]').onclick = () => openHistPanel(row, s);
       row.querySelector('[data-a=upd]').onclick = () => updateSearch(s, name);
       row.addEventListener('click', (e) => {   // Ctrl+click anywhere on the card = the update button
-        if (!(e.ctrlKey || e.metaKey) || e.target.closest('button,input,textarea')) return;
+      if (!(e.ctrlKey || e.metaKey) || e.target.closest('button,input,textarea,.pss-deal-watch')) return;
         e.preventDefault(); e.stopPropagation(); updateSearch(s, name);
       }, true);
       row.querySelector('[data-a=ren]').onclick = () => startRename(row, s, name);
@@ -1040,7 +1060,7 @@
   // ---------- Drag and drop (live, like the Firefox tab bar) ----------
   // The dragged card follows the pointer, the original turns into a dashed slot that moves through the list,
   // and everything else slides out of the way, so you see the result before you let go.
-  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-chip.pss-more';
+  const NO_DRAG = 'button,input,textarea,select,.pss-v,.pss-x,.pss-price,.pss-drop,.pss-watch,.pss-deal-watch,.pss-chip.pss-more';
   let drag = null;
 
   function dragPlace(y) {
@@ -1539,6 +1559,45 @@
     }
   }
 
+  async function setDealNotify(uid, input) {
+    const enabled = input.checked;
+    if (enabled) {
+      if (!('Notification' in window)) { showToast(T('dealNotifyUnsupported'), true); render(); return; }
+      let permission = Notification.permission;
+      if (permission !== 'granted' && permission !== 'denied') {
+        try { permission = await Notification.requestPermission(); } catch (e) { permission = 'denied'; }
+      }
+      if (permission !== 'granted') { showToast(T('dealNotifyDenied'), true); render(); return; }
+    }
+    const arr = load(), s = arr.find(x => x.uid === uid);
+    if (!s) return;
+    input.disabled = true;
+    if (enabled) s.dealNotify = true; else delete s.dealNotify;
+    store(arr);
+    showToast(T(enabled ? 'dealNotifyOn' : 'dealNotifyOff'));
+    render();
+    if (enabled) {
+      await refreshPrices(true, [uid]);
+      const cb = listEl.querySelector('.pss-item[data-uid="' + uid + '"] .pss-deal-watch input');
+      if (cb) cb.disabled = false;
+    }
+  }
+
+  function notifyDealAvailable(s, price) {
+    if (!s.dealNotify || !price || !price.deal || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const n = new Notification(T('dealAvailableTitle'), {
+        body: T('dealAvailableText', s.name || 'Search', price.amount, CUR_SHORT[price.currency] || price.currency),
+        tag: 'pss-deal-' + s.uid
+      });
+      n.onclick = () => {
+        window.focus();
+        if (s.url) window.location.href = s.url;
+        n.close();
+      };
+    } catch (e) { /* browser may block notifications while the page is inactive */ }
+  }
+
   // Returns an alert object when the new price is a big enough drop from the previous one.
   function detectDrop(s, prev, cur) {
     if (!s.watch || !prev || !cur || prev.none || cur.none) return null;
@@ -1762,7 +1821,11 @@
     const list = load();
     listEl.querySelectorAll('.pss-item').forEach(row => {
       const s = list.find(x => x.uid === row.dataset.uid);
-      if (s) paintPrice(row, s);
+      if (s) {
+        paintPrice(row, s);
+        const cb = row.querySelector('.pss-deal-watch input');
+        if (cb) cb.checked = !!s.dealNotify;
+      }
     });
   }
 
@@ -2039,11 +2102,11 @@
     const activeId = getActive();   // the search being viewed goes first
     const todo = load()
       .filter(s => s.id_search && (only ? only.includes(s.uid) : (force || (
-        (!s.price || now - s.price.t > (s.watch ? WATCH_TTL : PRICE_TTL)) &&
-        now - (s.priceFail || 0) > 6 * 3600 * 1000 &&
-        (s.watch || document.visibilityState === 'visible')   // a hidden tab only checks watched searches
+        (!s.price || now - s.price.t > (s.watch || s.dealNotify ? WATCH_TTL : PRICE_TTL)) &&
+        now - (s.priceFail || 0) > (s.dealNotify ? WATCH_TTL : 6 * 3600 * 1000) &&
+        (s.watch || s.dealNotify || document.visibilityState === 'visible')   // hidden tabs check watched/notification searches
       ))))
-      .sort((a, b) => ((b.uid === activeId) - (a.uid === activeId)) || (b.watch ? 1 : 0) - (a.watch ? 1 : 0) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
+      .sort((a, b) => ((b.uid === activeId) - (a.uid === activeId)) || ((b.watch || b.dealNotify ? 1 : 0) - (a.watch || a.dealNotify ? 1 : 0)) || ((a.price && a.price.t) || 0) - ((b.price && b.price.t) || 0));
     if (!todo.length) { giveUp(force ? T('upToDate') : ''); if (force) setTimeout(() => setStatus(''), 3000); return; }
     priceRun = true;
     todo.forEach(x => loading.set(x.uid, { start: Date.now(), active: false }));   // everyone shows as queued up front
@@ -2070,6 +2133,8 @@
           recordDuration(Date.now() - t0);
           const arr = load(); const t = arr.find(x => x.uid === s.uid);
           if (t) {
+            const hadDeal = !!(t.price && (t.price.deal === 'travel' || t.price.deal === 'whisper'));
+            const hasDeal = !!(r.price.deal === 'travel' || r.price.deal === 'whisper');
             const drop = detectDrop(t, t.price, r.price);
             t.price = r.price; delete t.priceFail; if (r.cached) t.qcache = r.cached;
             if (!r.price.none && typeof r.price.amount === 'number')
@@ -2081,6 +2146,7 @@
                 t.url, 'pss-drop-' + t.uid, 0);
             }
             store(arr);
+            if (t.dealNotify && !hadDeal && hasDeal) notifyDealAvailable(t, r.price);
           }
         } else if (r && r.fail) {
           const arr = load(); const t = arr.find(x => x.uid === s.uid);

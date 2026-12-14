@@ -26,6 +26,7 @@ The script updates itself from this repository through Tampermonkey's normal upd
 - **Quick insert filters** adds common stat filters (unticked) for armour, rings, amulets, attack weapons and spell weapons.
 - Cheapest price on every card, logged when you save a search and refreshed gently in the background (the search you're viewing first; the footer shows what's being checked and how long is left). Click a price to refresh it.
 - **PoE2 Buy action**: a Buy button appears beside the cheapest price only when a price check finds an actionable offer at that price. It prefers Travel to Hideout, otherwise whispers an online seller. Clicking Buy sends that action; progress and results appear as sidebar toasts, without confirmation dialogs.
+- **Buy availability notifications**: enable the checkbox on a PoE2 saved search to get a browser notification when a later price check finds the first actionable Buy offer at its cheapest price. The notification opens that saved search; click Buy to act on the offer. Browser notification permission is required.
 - Price history: the chart button on a card opens a small popover with a graph of the last 20 recorded prices.
 - **Copy item for Path of Building**: every PoE2 trade result has a "Copy for PoB" button that copies the item's details in Path of Building's import format.
 - Optional price-drop alerts: press the bell on a card and choose the percentage.
